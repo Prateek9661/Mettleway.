@@ -11,7 +11,6 @@ import {
   Check,
   ArrowLeft,
   Sparkles,
-  UserCheck,
 } from 'lucide-react';
 import {
   METTLEWAY_FEEDBACK_EMAIL,
@@ -52,7 +51,7 @@ export const AboutMettlewayModal: React.FC<AboutMettlewayModalProps> = ({
 
   const feedbackMailtoUrl = buildMettlewayFeedbackMailtoUrl(
     METTLEWAY_FEEDBACK_EMAIL,
-    'Mettleway. Learner Suggestion'
+    'Mettleway. Learner Feedback'
   );
 
   const handleCopyEmail = async () => {
@@ -177,42 +176,24 @@ export const AboutMettlewayModal: React.FC<AboutMettlewayModalProps> = ({
 
           <div className="border-t border-zinc-800/80" />
 
-          {/* 3. Us (Founder & Builder) */}
+          {/* 3. Us (Founder & Builder Banner) */}
           <section aria-labelledby="about-founder-heading" className="space-y-3">
-            <span className="text-[11px] font-bold uppercase tracking-widest text-amber-400 block">
+            <span
+              id="about-founder-heading"
+              className="text-[11px] font-bold uppercase tracking-widest text-amber-400 block"
+            >
               02 · Us
             </span>
-            <div className="p-4 sm:p-5 rounded-2xl bg-zinc-900/90 border border-zinc-800 flex flex-col sm:flex-row items-start sm:items-center gap-4">
-              {/* Cleanly Framed Founder Emblem / Portrait Container */}
-              <div
-                data-testid="founder-portrait-frame"
-                className="w-24 h-24 sm:w-28 sm:h-28 rounded-2xl border border-amber-500/40 bg-gradient-to-br from-zinc-900 via-zinc-950 to-amber-950/40 flex flex-col items-center justify-center shrink-0 overflow-hidden shadow-lg relative"
-              >
-                <span className="text-2xl font-extrabold tracking-tight text-white">
-                  PK<span className="text-amber-500">.</span>
-                </span>
-                <span className="mt-1 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-amber-400">
-                  <UserCheck className="w-3 h-3" />
-                  <span>Founder</span>
-                </span>
-              </div>
-
-              <div className="space-y-1.5 min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3
-                    id="about-founder-heading"
-                    className="text-base sm:text-lg font-extrabold text-white"
-                  >
-                    Prateek Kumar Singh
-                  </h3>
-                  <span className="text-[11px] font-bold text-amber-400 bg-amber-500/10 border border-amber-500/30 px-2 py-0.5 rounded-md">
-                    Founder &amp; Builder
-                  </span>
-                </div>
-                <p className="text-xs sm:text-sm text-zinc-300 leading-relaxed">
-                  Founder of <strong className="text-white">Mettleway<span className="text-amber-500">.</span></strong> and the developer who built it. Created to solve a simple, widespread problem: great learning playlists are everywhere, yet self-learners struggle to finish them without structure. Mettleway. is engineered around practical daily study accountability rather than passive content consumption.
-                </p>
-              </div>
+            <div
+              data-testid="founder-portrait-frame"
+              className="rounded-xl overflow-hidden border border-amber-500/40 bg-zinc-950 shadow-lg"
+            >
+              <img
+                src="/assets/aistudio/Red___White_Minimalist_Podcast_YouTube_Thumbnail_70576a1d.png"
+                alt="Prateek Kumar Singh — Founder & Developer, Mettleway. Turn Your Playlists into Structured Daily Classes."
+                data-testid="founder-banner-img"
+                className="w-full h-auto block rounded-xl"
+              />
             </div>
           </section>
 

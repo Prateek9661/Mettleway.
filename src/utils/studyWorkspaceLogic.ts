@@ -5509,11 +5509,11 @@ export function confirmAndLockMettlewayAlarm(
   };
 }
 
-export const METTLEWAY_FEEDBACK_EMAIL = 'YOUR_EMAIL@gmail.com';
+export const METTLEWAY_FEEDBACK_EMAIL = 'mettlewaysupport@gmail.com';
 
 export function buildMettlewayFeedbackMailtoUrl(
   email: string = METTLEWAY_FEEDBACK_EMAIL,
-  subject: string = 'Mettleway. Learner Suggestion'
+  subject: string = 'Mettleway. Learner Feedback'
 ): string {
   const cleanEmail = (email || METTLEWAY_FEEDBACK_EMAIL).trim();
   return `mailto:${cleanEmail}?subject=${encodeURIComponent(subject)}`;

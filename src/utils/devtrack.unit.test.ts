@@ -1871,10 +1871,10 @@ describe('Unit Tests: Student Onboarding, Personalized Profile & Course-Based Pe
     assert.ok(confirmed.toastMessage.includes('Mettleway.'));
 
     // 5. About Mettleway. feedback email & mailto helper
-    assert.equal(METTLEWAY_FEEDBACK_EMAIL, 'YOUR_EMAIL@gmail.com');
+    assert.equal(METTLEWAY_FEEDBACK_EMAIL, 'mettlewaysupport@gmail.com');
     assert.equal(
       buildMettlewayFeedbackMailtoUrl(),
-      'mailto:YOUR_EMAIL@gmail.com?subject=Mettleway.%20Learner%20Suggestion'
+      'mailto:mettlewaysupport@gmail.com?subject=Mettleway.%20Learner%20Feedback'
     );
   });
 

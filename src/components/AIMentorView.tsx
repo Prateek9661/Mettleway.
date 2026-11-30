@@ -21,6 +21,7 @@ import {
   GraduationCap,
   Cpu,
   Terminal,
+  Users,
 } from 'lucide-react';
 import { Tracker, Lesson, AIRecapData, ConceptTutorAnswer } from '../types';
 import { aiMentorStorage, buildSmartConceptFallback } from '../utils/aiMentorCache';
@@ -29,13 +30,35 @@ import {
   buildConceptMentorQuickPrompts,
   ConceptMentorMode,
 } from '../utils/studyWorkspaceLogic';
+import { MentorHubView } from './MentorHubView';
+
+export type MentorSubTab = 'ai' | 'hub';
 
 interface AIMentorViewProps {
   tracker: Tracker;
   streakDays: number;
+  allTrackers?: Tracker[];
+  learnerName?: string;
+  learnerRole?: string;
+  activeSubTab?: MentorSubTab;
+  onSubTabChange?: (tab: MentorSubTab) => void;
 }
 
-export const AIMentorView: React.FC<AIMentorViewProps> = ({ tracker, streakDays }) => {
+export const AIMentorView: React.FC<AIMentorViewProps> = ({
+  tracker,
+  streakDays,
+  allTrackers,
+  learnerName = 'Mettleway. Learner',
+  learnerRole = 'Self-Paced Learner',
+  activeSubTab,
+  onSubTabChange,
+}) => {
+  const [internalSubTab, setInternalSubTab] = useState<MentorSubTab>(activeSubTab || 'ai');
+  const currentSubTab = activeSubTab !== undefined ? activeSubTab : internalSubTab;
+  const setCurrentSubTab = (tab: MentorSubTab) => {
+    setInternalSubTab(tab);
+    if (onSubTabChange) onSubTabChange(tab);
+  };
   // Find completed lessons
   const completedLessons: Lesson[] = React.useMemo(() => {
     const list: Lesson[] = [];
@@ -328,14 +351,69 @@ export const AIMentorView: React.FC<AIMentorViewProps> = ({ tracker, streakDays 
   };
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-10">
-      {/* Header */}
-      <div className="space-y-4">
-        <div>
-          <div className="flex items-center gap-2 text-xs text-indigo-600 font-semibold mb-1">
-            <GraduationCap className="w-4 h-4" />
-            <span>Concept &amp; Technical Architecture Mentor</span>
-          </div>
+    <div className="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-8 space-y-8">
+      {/* Top Sub-View Switcher: AI Concept Mentor vs Connect with Mentors (Mentor Hub) */}
+      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-4 border-b border-slate-200">
+        <div
+          role="tablist"
+          aria-label="Mentor Workspace Modes"
+          className="inline-flex items-center gap-1.5 p-1 rounded-xl bg-zinc-950 border border-zinc-800 self-start"
+        >
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentSubTab === 'ai'}
+            data-testid="mentor-subtab-ai"
+            onClick={() => setCurrentSubTab('ai')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              currentSubTab === 'ai'
+                ? 'bg-amber-500 text-zinc-950'
+                : 'text-zinc-300 hover:text-white hover:bg-zinc-900'
+            }`}
+          >
+            <Brain className="w-3.5 h-3.5" />
+            <span>AI Concept Mentor</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={currentSubTab === 'hub'}
+            data-testid="mentor-subtab-hub"
+            onClick={() => setCurrentSubTab('hub')}
+            className={`inline-flex items-center gap-2 px-4 py-2 rounded-lg text-xs font-bold transition-colors cursor-pointer whitespace-nowrap ${
+              currentSubTab === 'hub'
+                ? 'bg-amber-500 text-zinc-950'
+                : 'text-zinc-300 hover:text-white hover:bg-zinc-900'
+            }`}
+          >
+            <Users className="w-3.5 h-3.5" />
+            <span>Connect with Human Mentors</span>
+          </button>
+        </div>
+
+        <p className="text-xs text-slate-500">
+          {currentSubTab === 'hub'
+            ? 'Browse verified subject mentors, send course-linked requests, or manage your Mentor Dashboard.'
+            : 'Ask instant concept questions in Professor Mode or Technical Deep Dive Mode.'}
+        </p>
+      </div>
+
+      {currentSubTab === 'hub' ? (
+        <MentorHubView
+          activeTracker={tracker}
+          allTrackers={allTrackers && allTrackers.length > 0 ? allTrackers : [tracker]}
+          learnerName={learnerName}
+          learnerRole={learnerRole}
+        />
+      ) : (
+        <div className="space-y-10">
+          {/* Header */}
+          <div className="space-y-4">
+            <div>
+              <div className="flex items-center gap-2 text-xs text-indigo-600 font-semibold mb-1">
+                <GraduationCap className="w-4 h-4" />
+                <span>Concept &amp; Technical Architecture Mentor</span>
+              </div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">
             Learn Intuitive Fundamentals or Dive Deep into Technical Internals
           </h1>
@@ -940,6 +1018,8 @@ export const AIMentorView: React.FC<AIMentorViewProps> = ({ tracker, streakDays 
           </div>
         )}
       </div>
+        </div>
+      )}
     </div>
   );
 };

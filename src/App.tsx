@@ -2,7 +2,7 @@ import React, { useState, useEffect } from 'react';
 import { Navbar } from './components/Navbar';
 import { TodaySession } from './components/TodaySession';
 import { CurriculumRoadmap } from './components/CurriculumRoadmap';
-import { AIMentorView } from './components/AIMentorView';
+import { AIMentorView, MentorSubTab } from './components/AIMentorView';
 import { StudySquadsView } from './components/StudySquadsView';
 import { ScheduleAlertsView } from './components/ScheduleAlertsView';
 import { CreateTrackerModal } from './components/CreateTrackerModal';
@@ -55,15 +55,8 @@ import {
   Bell,
   Play,
   X,
-  Flame,
-  Volume2,
-  VolumeX,
   BookOpen,
-  Clock,
   CheckCircle2,
-  Shield,
-  Users,
-  UserPlus,
   Youtube,
   Search,
   Loader2,
@@ -174,6 +167,7 @@ export default function App() {
   const [isCreateModalOpen, setIsCreateModalOpen] = useState<boolean>(false);
   const [isLockScheduleModalOpen, setIsLockScheduleModalOpen] = useState<boolean>(false);
   const [isAboutModalOpen, setIsAboutModalOpen] = useState<boolean>(false);
+  const [mentorSubTab, setMentorSubTab] = useState<MentorSubTab>('ai');
   const [quickPlaylistUrl, setQuickPlaylistUrl] = useState<string>('');
   const [headerInputMode, setHeaderInputMode] = useState<'search' | 'url'>('search');
   const [isHeaderSearchModalOpen, setIsHeaderSearchModalOpen] = useState<boolean>(false);
@@ -1063,7 +1057,7 @@ export default function App() {
         </div>
       )}
 
-      {/* Top Bar Navigation (Strict 3-Zone Contract) */}
+      {/* Top Bar Navigation */}
       <Navbar
         activeTab={activeTab}
         setActiveTab={setActiveTab}
@@ -1075,17 +1069,29 @@ export default function App() {
         scheduledTime={mettlewaySchedule.scheduledTime24 || activeTracker?.scheduledTime || '16:00'}
         isDeepWork={isDeepWork}
         onToggleDeepWork={handleToggleDeepWork}
+        learnerName={learnerProfile.name}
+        learnerAvatarUrl={learnerProfile.avatarUrl || DEFAULT_AVATAR_OPTIONS[0].url}
+        isProfileCreated={isLearnerProfileCreated(learnerProfile)}
+        onOpenCreateProfile={() => handleOpenOnboardingWizard('register')}
+        isMentorHubActive={activeTab === 'mentor' && mentorSubTab === 'hub'}
+        onOpenMentorHub={() => {
+          setMentorSubTab('hub');
+          setActiveTab('mentor');
+        }}
       />
 
-      {/* Mettleway. Obsidian Dark + Forge Amber Dashboard Header Bar */}
+      {/* Mettleway. Obsidian Dark Workspace Status Strip (Course Selector, Search/Import Bar & Daily Class Streak) */}
       {!isDeepWork && (
-        <div className="bg-zinc-950 border-b border-zinc-800 text-zinc-200">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex flex-wrap items-center justify-between gap-3 text-xs">
-            {/* Left: Active Study Course Selector + Quick YouTube Playlist Paste Input + Daily Class Badge + Attendance Verified Badge */}
-            <div className="flex flex-wrap items-center gap-2.5">
+        <div
+          data-testid="workspace-status-strip"
+          className="bg-zinc-950 border-b border-zinc-800 text-zinc-200"
+        >
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2 flex flex-wrap xl:flex-nowrap items-center justify-between gap-2 text-xs">
+            {/* Left: Active Study Course Selector + Dual-Mode Search & Import Bar */}
+            <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 min-w-0">
               <label
                 htmlFor="active-course-select"
-                className="font-bold text-amber-400 flex items-center gap-1.5"
+                className="font-bold text-amber-400 flex items-center gap-1.5 shrink-0"
               >
                 <BookOpen className="w-3.5 h-3.5 text-amber-400" />
                 <span>Course:</span>
@@ -1103,7 +1109,7 @@ export default function App() {
                     setMettlewaySchedule(updated);
                   }
                 }}
-                className="bg-zinc-900 border border-zinc-700 text-zinc-100 font-semibold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer max-w-[230px] truncate"
+                className="bg-zinc-900 border border-zinc-700 text-zinc-100 font-semibold rounded-lg px-2.5 py-1.5 text-xs focus:ring-2 focus:ring-amber-500 focus:outline-none cursor-pointer max-w-[180px] truncate shrink-0"
               >
                 {trackers.map(t => (
                   <option key={t.id} value={t.id} className="bg-zinc-900 text-zinc-100">
@@ -1115,9 +1121,9 @@ export default function App() {
               {/* Dual-Mode Search & Import Bar: Search Courses OR Paste Playlist URL */}
               <div
                 data-testid="header-dual-mode-bar"
-                className="flex flex-wrap items-center gap-1.5 bg-zinc-900 border border-zinc-700/90 rounded-xl p-1"
+                className="flex flex-wrap sm:flex-nowrap items-center gap-1.5 bg-zinc-900 border border-zinc-700/90 rounded-xl p-1 min-w-0"
               >
-                <div className="flex items-center bg-zinc-950 rounded-lg p-0.5 border border-zinc-800">
+                <div className="flex items-center bg-zinc-950 rounded-lg p-0.5 border border-zinc-800 shrink-0">
                   <button
                     type="button"
                     data-testid="header-mode-search-btn"
@@ -1144,7 +1150,7 @@ export default function App() {
                   </button>
                 </div>
 
-                <div className="relative flex items-center">
+                <div className="relative flex items-center min-w-0">
                   {headerInputMode === 'search' ? (
                     <Search className="w-3.5 h-3.5 text-amber-400 absolute left-2.5 pointer-events-none" />
                   ) : (
@@ -1176,7 +1182,7 @@ export default function App() {
                     }}
                     placeholder={
                       headerInputMode === 'search'
-                        ? 'Search Python Full Course, React JS, DSA...'
+                        ? 'Search Python, React JS, DSA...'
                         : 'Paste YouTube playlist URL...'
                     }
                     aria-label={
@@ -1184,7 +1190,7 @@ export default function App() {
                         ? 'Search YouTube courses by topic'
                         : 'Paste YouTube playlist URL to create roadmap'
                     }
-                    className="bg-zinc-950 border border-zinc-800 focus:border-amber-500 text-zinc-100 placeholder-zinc-400 rounded-lg pl-8 pr-2.5 py-1 text-xs w-56 sm:w-64 focus:outline-none focus:ring-1 focus:ring-amber-500"
+                    className="bg-zinc-950 border border-zinc-800 focus:border-amber-500 text-zinc-100 placeholder-zinc-400 rounded-lg pl-8 pr-2.5 py-1 text-xs w-44 sm:w-48 xl:w-52 focus:outline-none focus:ring-1 focus:ring-amber-500"
                   />
                 </div>
 
@@ -1197,13 +1203,15 @@ export default function App() {
                   {headerInputMode === 'search' ? 'Search' : 'Import'}
                 </button>
               </div>
+            </div>
 
-              {/* Dashboard Header Status Badge: "⚡ Daily Class: 04:00 PM | Attendance Streak" */}
+            {/* Right: Daily Class & Attendance Streak Status Badge */}
+            <div className="flex flex-wrap xl:flex-nowrap items-center gap-2 ml-auto shrink-0">
               <button
                 type="button"
                 data-testid="mettleway-daily-class-badge"
                 onClick={() => setIsLockScheduleModalOpen(true)}
-                className="inline-flex items-center gap-1.5 px-3 py-1 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-500/50 text-amber-400 font-extrabold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
+                className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-zinc-900 hover:bg-zinc-800 border border-amber-500/50 text-amber-400 font-extrabold text-xs transition-colors cursor-pointer whitespace-nowrap shrink-0 shadow-xs"
                 title="Click to lock your daily class schedule & sync to Google Calendar"
               >
                 <span>{formatMettlewayDailyClassBadge(mettlewaySchedule.scheduledTime24)}</span>
@@ -1215,129 +1223,12 @@ export default function App() {
                 mettlewaySchedule.attendanceVerifiedToday) && (
                 <span
                   data-testid="attendance-verified-badge"
-                  className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-amber-500 text-zinc-950 font-extrabold text-xs whitespace-nowrap shrink-0 shadow-sm"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-500 text-zinc-950 font-extrabold text-xs whitespace-nowrap shrink-0 shadow-sm"
                 >
                   <CheckCircle2 className="w-3.5 h-3.5 text-zinc-950" />
                   <span>Attendance Verified (+50 XP)</span>
                 </span>
               )}
-            </div>
-
-            {/* Right Learner Status: Roadmap, My Profile, Onboarding, Squads, Schedule, Deep Work, Streak & Sound Toggle */}
-            <div className="flex flex-wrap items-center gap-3 text-zinc-300 ml-auto">
-              <button
-                type="button"
-                data-testid="nav-tab-curriculum"
-                onClick={() => setActiveTab('curriculum')}
-                className={`flex items-center gap-1.5 hover:text-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'curriculum' ? 'text-amber-400 font-bold' : ''
-                }`}
-                title="Open Course Syllabus & Study Roadmap"
-              >
-                <span>Study Roadmap</span>
-              </button>
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <button
-                type="button"
-                data-testid="nav-tab-profile"
-                onClick={() => setActiveTab('profile')}
-                className={`flex items-center gap-1.5 hover:text-amber-400 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'profile' ? 'text-amber-400 font-bold' : 'text-zinc-200'
-                }`}
-                title="Open Personalized Student Profile & Recommendations"
-              >
-                <img
-                  src={learnerProfile.avatarUrl || DEFAULT_AVATAR_OPTIONS[0].url}
-                  alt={learnerProfile.name || 'Profile'}
-                  className="w-5 h-5 rounded-full object-cover border border-amber-500/40"
-                />
-                <span>My Profile ({learnerProfile.name})</span>
-              </button>
-
-              {!isLearnerProfileCreated(learnerProfile) && (
-                <>
-                  <span aria-hidden="true" className="text-zinc-700">·</span>
-
-                  <button
-                    type="button"
-                    onClick={() => handleOpenOnboardingWizard('register')}
-                    className="flex items-center gap-1 text-amber-400 hover:text-amber-300 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                    title="Create your student profile"
-                  >
-                    <UserPlus className="w-3.5 h-3.5" />
-                    <span>Create Profile</span>
-                  </button>
-                </>
-              )}
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <button
-                type="button"
-                data-testid="nav-tab-squads"
-                onClick={() => setActiveTab('squads')}
-                className={`flex items-center gap-1.5 hover:text-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'squads' ? 'text-amber-400 font-bold' : ''
-                }`}
-                title="Open Peer Study Squads"
-              >
-                <Users className="w-3.5 h-3.5 text-zinc-400" />
-                <span>Study Squads</span>
-              </button>
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <button
-                type="button"
-                data-testid="nav-tab-schedule"
-                onClick={() => setActiveTab('schedule')}
-                className={`flex items-center gap-1.5 hover:text-amber-400 transition-colors cursor-pointer whitespace-nowrap shrink-0 ${
-                  activeTab === 'schedule' ? 'text-amber-400 font-bold' : ''
-                }`}
-                title="Change daily study reminder time & ICS calendar sync"
-              >
-                <Clock className="w-3.5 h-3.5 text-amber-400" />
-                <span className="font-mono tabular-nums">
-                  Schedule: <strong>{mettlewaySchedule.formattedTime12}</strong>
-                </span>
-              </button>
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <button
-                type="button"
-                data-testid="nav-toggle-deep-work"
-                onClick={handleToggleDeepWork}
-                className="flex items-center gap-1 text-zinc-300 hover:text-amber-400 font-semibold transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title="Enable Deep Work distraction-free focus mode"
-              >
-                <Shield className="w-3.5 h-3.5 text-amber-400" />
-                <span>Deep Work</span>
-              </button>
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <div
-                className="flex items-center gap-1.5 text-amber-400 font-semibold whitespace-nowrap shrink-0"
-                title={`${streakDays} consecutive study days completed`}
-              >
-                <Flame className="w-3.5 h-3.5 text-amber-500 fill-amber-500" />
-                <span className="font-mono tabular-nums">{streakDays} Day Streak</span>
-              </div>
-
-              <span aria-hidden="true" className="text-zinc-700">·</span>
-
-              <button
-                type="button"
-                onClick={handleToggleMute}
-                className="flex items-center gap-1 text-zinc-400 hover:text-white transition-colors cursor-pointer whitespace-nowrap shrink-0"
-                title={isMuted ? 'Unmute study chime' : 'Mute study chime'}
-              >
-                {isMuted ? <VolumeX className="w-3.5 h-3.5" /> : <Volume2 className="w-3.5 h-3.5" />}
-                <span className="hidden sm:inline">{isMuted ? 'Muted' : 'Sound On'}</span>
-              </button>
             </div>
           </div>
         </div>
@@ -1481,7 +1372,16 @@ export default function App() {
         )}
 
         {activeTab === 'mentor' && activeTracker && (
-          <AIMentorView key={activeTracker.id} tracker={activeTracker} streakDays={streakDays} />
+          <AIMentorView
+            key={activeTracker.id}
+            tracker={activeTracker}
+            streakDays={streakDays}
+            allTrackers={trackers}
+            learnerName={learnerProfile.name}
+            learnerRole={learnerProfile.currentDegree || learnerProfile.role}
+            activeSubTab={mentorSubTab}
+            onSubTabChange={setMentorSubTab}
+          />
         )}
 
         {activeTab === 'squads' && (
