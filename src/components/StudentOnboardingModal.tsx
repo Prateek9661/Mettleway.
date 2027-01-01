@@ -30,6 +30,7 @@ interface StudentOnboardingModalProps {
   isOpen: boolean;
   onClose: () => void;
   currentProfile: LearnerProfile;
+  authToken?: string | null;
   initialMode?: 'register' | 'onboarding';
   onCompleteOnboarding: (
     updatedProfile: LearnerProfile,
@@ -41,6 +42,7 @@ export const StudentOnboardingModal: React.FC<StudentOnboardingModalProps> = ({
   isOpen,
   onClose,
   currentProfile,
+  authToken = null,
   initialMode = 'onboarding',
   onCompleteOnboarding,
 }) => {
@@ -206,14 +208,17 @@ export const StudentOnboardingModal: React.FC<StudentOnboardingModalProps> = ({
     });
 
     try {
+      const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+      if (authToken) {
+        headers.Authorization = `Bearer ${authToken}`;
+      }
       const res = await fetch('/api/auth/register', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers,
         body: JSON.stringify({
           name: trimmedName,
           email: trimmedEmail,
           role: regRole,
-          userId: freshProfile.userId,
         }),
       });
       if (res.ok) {

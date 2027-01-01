@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import {
   X,
   Sparkles,
@@ -37,7 +37,11 @@ import {
   buildTrackerFromVerifiedLessons,
   PLAYLIST_FALLBACK_MESSAGE,
   YouTubePlaylistSearchItem,
+  YouTubeSearchOrder,
+  MinPlaylistLengthFilter,
+  DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
   detectSearchOrUrlMode,
+  mergeUniquePlaylistPages,
 } from '../utils/youtubePlaylistDiscovery';
 import {
   YouTubeCourseSearchResults,
@@ -118,28 +122,40 @@ export const CreateTrackerModal: React.FC<CreateTrackerModalProps> = ({
     'curated_fallback'
   );
   const [searchNotice, setSearchNotice] = useState<string | undefined>(undefined);
+  const [searchNextPageToken, setSearchNextPageToken] = useState<string | null>(null);
+  const [searchTotalResults, setSearchTotalResults] = useState<number>(0);
+  const [searchOrder, setSearchOrder] = useState<YouTubeSearchOrder>('relevance');
+  const [searchMinLectures, setSearchMinLectures] = useState<MinPlaylistLengthFilter>(0);
   const [isSearchingCourses, setIsSearchingCourses] = useState<boolean>(false);
+  const [isLoadingMoreCourses, setIsLoadingMoreCourses] = useState<boolean>(false);
   const [enrollingPlaylistId, setEnrollingPlaylistId] = useState<string | null>(null);
+  const searchRequestIdRef = useRef<number>(0);
 
   const parsedInputSource = React.useMemo(() => parseYouTubeSourceUrl(inputUrl.trim()), [inputUrl]);
 
-  // Load curated top YouTube playlists immediately when opening the Search Courses tab
+  // Load curated YouTube playlists immediately when opening the Search Courses tab
   useEffect(() => {
     if (!isOpen || inputMode !== 'search' || searchResults.length > 0) return;
     let cancelled = false;
+    const reqId = ++searchRequestIdRef.current;
     setIsSearchingCourses(true);
-    fetchYouTubeCourseSearch('').then(resp => {
-      if (cancelled) return;
+    fetchYouTubeCourseSearch('', {
+      maxResults: DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+      order: searchOrder,
+    }).then(resp => {
+      if (cancelled || searchRequestIdRef.current !== reqId) return;
       setSearchResults(resp.results);
       setSearchSource(resp.source);
       setSearchNotice(resp.notice);
+      setSearchNextPageToken(resp.nextPageToken ?? null);
+      setSearchTotalResults(resp.totalResults);
       setLastSearchedQuery('');
       setIsSearchingCourses(false);
     });
     return () => {
       cancelled = true;
     };
-  }, [isOpen, inputMode, searchResults.length]);
+  }, [isOpen, inputMode, searchResults.length, searchOrder]);
 
   // Smart YouTube Playlist Discovery whenever user pastes/types a YouTube video or playlist URL
   useEffect(() => {
@@ -232,7 +248,10 @@ export const CreateTrackerModal: React.FC<CreateTrackerModalProps> = ({
     setSuccessMsg(null);
   };
 
-  const handleRunCourseSearch = async (overrideQuery?: string) => {
+  const handleRunCourseSearch = async (
+    overrideQuery?: string,
+    overrideOrder?: YouTubeSearchOrder
+  ) => {
     const q = (overrideQuery !== undefined ? overrideQuery : searchQuery).trim();
     if (q && detectSearchOrUrlMode(q) === 'url') {
       setInputMode('url');
@@ -240,14 +259,59 @@ export const CreateTrackerModal: React.FC<CreateTrackerModalProps> = ({
       setErrorMsg(null);
       return;
     }
+    const activeOrder = overrideOrder ?? searchOrder;
+    const reqId = ++searchRequestIdRef.current;
+
     setErrorMsg(null);
     setIsSearchingCourses(true);
-    const resp = await fetchYouTubeCourseSearch(q);
+    setIsLoadingMoreCourses(false);
+    setSearchNextPageToken(null);
+
+    const resp = await fetchYouTubeCourseSearch(q, {
+      maxResults: DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+      order: activeOrder,
+    });
+    if (searchRequestIdRef.current !== reqId) return;
+
     setSearchResults(resp.results);
     setSearchSource(resp.source);
     setSearchNotice(resp.notice);
+    setSearchNextPageToken(resp.nextPageToken ?? null);
+    setSearchTotalResults(resp.totalResults);
     setLastSearchedQuery(q);
     setIsSearchingCourses(false);
+  };
+
+  const handleLoadMoreCourses = async () => {
+    if (!searchNextPageToken || isLoadingMoreCourses || isSearchingCourses) return;
+    const reqId = searchRequestIdRef.current;
+    setIsLoadingMoreCourses(true);
+
+    try {
+      const resp = await fetchYouTubeCourseSearch(lastSearchedQuery, {
+        maxResults: DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+        pageToken: searchNextPageToken,
+        order: searchOrder,
+      });
+      if (searchRequestIdRef.current !== reqId) return;
+
+      setSearchResults(prev => mergeUniquePlaylistPages(prev, resp.results));
+      setSearchNextPageToken(resp.nextPageToken ?? null);
+      if (resp.totalResults > 0) {
+        setSearchTotalResults(prev => Math.max(prev, resp.totalResults));
+      }
+      setSearchSource(resp.source);
+      setSearchNotice(resp.notice);
+    } finally {
+      if (searchRequestIdRef.current === reqId) {
+        setIsLoadingMoreCourses(false);
+      }
+    }
+  };
+
+  const handleSearchOrderChange = (nextOrder: YouTubeSearchOrder) => {
+    setSearchOrder(nextOrder);
+    handleRunCourseSearch(lastSearchedQuery, nextOrder);
   };
 
   const handleEnrollSearchedPlaylist = async (playlist: YouTubePlaylistSearchItem) => {
@@ -673,10 +737,18 @@ export const CreateTrackerModal: React.FC<CreateTrackerModalProps> = ({
             <YouTubeCourseSearchResults
               results={searchResults}
               isLoading={isSearchingCourses}
+              isLoadingMore={isLoadingMoreCourses}
               enrollingPlaylistId={enrollingPlaylistId}
               query={lastSearchedQuery}
               source={searchSource}
               notice={searchNotice}
+              totalResults={searchTotalResults}
+              nextPageToken={searchNextPageToken}
+              onLoadMore={handleLoadMoreCourses}
+              sortOrder={searchOrder}
+              onSortOrderChange={handleSearchOrderChange}
+              minLectures={searchMinLectures}
+              onMinLecturesChange={setSearchMinLectures}
               onEnrollPlaylist={handleEnrollSearchedPlaylist}
               columns={2}
             />

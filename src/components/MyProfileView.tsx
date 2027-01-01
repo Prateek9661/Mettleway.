@@ -45,6 +45,7 @@ interface MyProfileViewProps {
   profile: LearnerProfile;
   trackers: Tracker[];
   activeTrackerId: string;
+  authToken?: string | null;
   onSaveProfile: (updatedProfile: LearnerProfile, syncToActiveCourse: boolean) => void;
   onOpenOnboardingWizard: (mode: 'register' | 'onboarding') => void;
   onResumeOrSelectCourse: (trackerId: string, lessonId?: string) => void;
@@ -67,6 +68,7 @@ export const MyProfileView: React.FC<MyProfileViewProps> = ({
   profile,
   trackers,
   activeTrackerId,
+  authToken = null,
   onSaveProfile,
   onOpenOnboardingWizard,
   onResumeOrSelectCourse,
@@ -373,15 +375,21 @@ export const MyProfileView: React.FC<MyProfileViewProps> = ({
     };
     onSaveProfile(updated, syncToActiveCourse);
 
-    // Persist to backend /api/profile as well
-    fetch('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: updated.userId,
-        profile: updated,
-      }),
-    }).catch(() => {});
+    // Persist to authenticated backend /api/profile when signed in
+    const trimmedToken = typeof authToken === 'string' ? authToken.trim() : '';
+    if (trimmedToken) {
+      fetch('/api/profile', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${trimmedToken}`,
+        },
+        body: JSON.stringify({
+          userId: updated.userId,
+          profile: updated,
+        }),
+      }).catch(() => {});
+    }
 
     setAvatarUploadNotice(null);
     setJustSaved(true);

@@ -15,12 +15,17 @@ import {
   VolumeX,
   UserPlus,
   GraduationCap,
+  LogIn,
+  LogOut,
+  Cloud,
+  RefreshCw,
 } from 'lucide-react';
 import {
   NavTab,
   formatTime24To12Hour,
   DEFAULT_AVATAR_OPTIONS,
 } from '../utils/studyWorkspaceLogic';
+import { AuthUserSummary } from './AuthAccountModal';
 
 interface NavbarProps {
   activeTab: NavTab;
@@ -39,6 +44,10 @@ interface NavbarProps {
   onOpenCreateProfile?: () => void;
   isMentorHubActive?: boolean;
   onOpenMentorHub?: () => void;
+  authUser?: AuthUserSummary | null;
+  isSyncingCloud?: boolean;
+  onOpenAuthModal?: () => void;
+  onSignOut?: () => void;
 }
 
 const SECONDARY_TABS: NavTab[] = ['notes', 'curriculum', 'squads', 'schedule'];
@@ -59,6 +68,10 @@ export const Navbar: React.FC<NavbarProps> = ({
   onOpenCreateProfile,
   isMentorHubActive = false,
   onOpenMentorHub,
+  authUser = null,
+  isSyncingCloud = false,
+  onOpenAuthModal,
+  onSignOut,
 }) => {
   const [isMoreMenuOpen, setIsMoreMenuOpen] = useState(false);
   const menuContainerRef = useRef<HTMLDivElement | null>(null);
@@ -115,17 +128,17 @@ export const Navbar: React.FC<NavbarProps> = ({
           : 'bg-zinc-950/95 border-zinc-800 text-zinc-100'
       }`}
     >
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between gap-4 h-16">
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
+        <div className="flex items-center justify-between gap-2 sm:gap-4 h-16">
           {/* Left + Center-Left: Brand Mark & Max 4 Primary Tabs */}
-          <div className="flex items-center gap-8 min-w-0">
+          <div className="flex items-center gap-3 sm:gap-8 min-w-0">
             <button
               type="button"
               data-testid="brand-wordmark"
               aria-haspopup="dialog"
               title="About Mettleway."
               onClick={onOpenAboutModal}
-              className="text-xl font-extrabold tracking-tight transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-md px-1 -ml-1 text-white hover:text-amber-400"
+              className="text-lg sm:text-xl font-extrabold tracking-tight transition-colors whitespace-nowrap shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 rounded-md px-1 -ml-1 text-white hover:text-amber-400"
             >
               Mettleway<span className="text-amber-500">.</span>
             </button>
@@ -219,8 +232,8 @@ export const Navbar: React.FC<NavbarProps> = ({
             )}
           </div>
 
-          {/* Right: + Add Course, Deep Work Toggle, Circular Profile Avatar & Three-Dot More Menu */}
-          <div className="flex items-center gap-2.5 shrink-0">
+          {/* Right: + Add Course, Deep Work Toggle, Sign In / Account, Circular Profile Avatar & Hamburger Menu */}
+          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
             {isDeepWork ? (
               <button
                 type="button"
@@ -236,10 +249,11 @@ export const Navbar: React.FC<NavbarProps> = ({
                   type="button"
                   data-testid="navbar-add-course-btn"
                   onClick={onOpenCreateModal}
-                  className="flex items-center gap-1.5 px-3.5 py-2 text-xs font-extrabold text-zinc-950 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
+                  className="flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3.5 py-2 text-xs font-extrabold text-zinc-950 bg-amber-500 hover:bg-amber-400 active:bg-amber-600 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer shadow-xs"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  <span>Add Course</span>
+                  <span className="hidden sm:inline">Add Course</span>
+                  <span className="sm:hidden">Add</span>
                 </button>
 
                 <button
@@ -253,6 +267,42 @@ export const Navbar: React.FC<NavbarProps> = ({
                   <span>Deep Work</span>
                 </button>
 
+                {onOpenAuthModal && (
+                  <button
+                    type="button"
+                    data-testid="navbar-auth-btn"
+                    onClick={onOpenAuthModal}
+                    title={
+                      authUser
+                        ? `Signed in as ${authUser.email} — Manage Account & Cloud Sync`
+                        : 'Sign in or create an account to sync courses across devices'
+                    }
+                    className={`inline-flex items-center gap-1 sm:gap-1.5 px-2.5 sm:px-3 py-2 text-xs font-semibold rounded-lg border transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      authUser
+                        ? 'bg-zinc-900 border-amber-500/50 text-amber-300 hover:bg-zinc-800'
+                        : 'bg-zinc-900 border-zinc-700 text-zinc-100 hover:border-amber-500/60 hover:text-amber-300'
+                    }`}
+                  >
+                    {authUser ? (
+                      <>
+                        {isSyncingCloud ? (
+                          <RefreshCw className="w-3.5 h-3.5 text-amber-400 animate-spin" />
+                        ) : (
+                          <Cloud className="w-3.5 h-3.5 text-amber-400" />
+                        )}
+                        <span className="max-w-[64px] sm:max-w-[90px] truncate">
+                          {authUser.name.split(' ')[0]}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <LogIn className="w-3.5 h-3.5 text-amber-400" />
+                        <span>Sign In</span>
+                      </>
+                    )}
+                  </button>
+                )}
+
                 {/* Circular Profile Avatar Shortcut */}
                 <button
                   type="button"
@@ -260,7 +310,7 @@ export const Navbar: React.FC<NavbarProps> = ({
                   onClick={() => setActiveTab('profile')}
                   aria-label={`My Profile (${learnerName})`}
                   title={`My Profile (${learnerName})`}
-                  className={`relative w-9 h-9 rounded-full overflow-hidden border-2 transition-all shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
+                  className={`relative w-8 h-8 sm:w-9 sm:h-9 rounded-full overflow-hidden border-2 transition-all shrink-0 cursor-pointer focus:outline-none focus-visible:ring-2 focus-visible:ring-amber-500 ${
                     activeTab === 'profile'
                       ? 'border-amber-500 ring-2 ring-amber-500/30'
                       : 'border-zinc-700 hover:border-amber-400/80'
@@ -495,6 +545,51 @@ export const Navbar: React.FC<NavbarProps> = ({
                           <Check className="w-4 h-4 text-amber-400 shrink-0" />
                         )}
                       </button>
+
+                      {onOpenAuthModal && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="menu-item-auth"
+                          onClick={() => {
+                            setIsMoreMenuOpen(false);
+                            onOpenAuthModal();
+                          }}
+                          className="w-full px-3.5 py-2.5 text-left flex items-center justify-between gap-3 text-zinc-200 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <span className="flex items-center gap-3 min-w-0">
+                            {authUser ? (
+                              <Cloud className="w-4 h-4 text-amber-400 shrink-0" />
+                            ) : (
+                              <LogIn className="w-4 h-4 text-amber-400 shrink-0" />
+                            )}
+                            <span className="min-w-0">
+                              <span className="block text-xs font-semibold leading-tight">
+                                {authUser ? 'Account & Cloud Sync' : 'Sign In / Create Account'}
+                              </span>
+                              <span className="block text-[11px] text-zinc-400 truncate mt-0.5">
+                                {authUser ? authUser.email : 'Sync courses on phone & laptop'}
+                              </span>
+                            </span>
+                          </span>
+                        </button>
+                      )}
+
+                      {authUser && onSignOut && (
+                        <button
+                          type="button"
+                          role="menuitem"
+                          data-testid="menu-item-signout"
+                          onClick={() => {
+                            setIsMoreMenuOpen(false);
+                            onSignOut();
+                          }}
+                          className="w-full px-3.5 py-2 text-left flex items-center gap-3 text-zinc-300 hover:bg-zinc-900 hover:text-white transition-colors cursor-pointer"
+                        >
+                          <LogOut className="w-4 h-4 text-zinc-400 shrink-0" />
+                          <span className="text-xs font-semibold">Sign Out</span>
+                        </button>
+                      )}
 
                       {!isProfileCreated && onOpenCreateProfile && (
                         <button

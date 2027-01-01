@@ -1,4 +1,4 @@
-import { ConceptTutorAnswer, AIRecapData, Lesson, ConceptMentorStyle } from '../types';
+import type { ConceptTutorAnswer, AIRecapData, Lesson, ConceptMentorStyle } from '../types.ts';
 
 const TUTOR_CACHE_STORAGE_KEY = 'devtrack_ai_tutor_cache_v4';
 const RECAP_CACHE_STORAGE_KEY = 'devtrack_ai_recap_cache_v3';

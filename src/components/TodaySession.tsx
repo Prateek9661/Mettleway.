@@ -110,6 +110,10 @@ interface TodaySessionProps {
   }) => void;
   onDeleteVideoNote?: (lessonId: string, noteId: string) => void;
   onToggleBookmarkVideoNote?: (lessonId: string, noteId: string) => void;
+  syncedCustomTasks?: StudyTask[];
+  syncedBuiltInChecks?: Record<string, boolean>;
+  onCustomTasksChange?: (trackerId: string, tasks: StudyTask[]) => void;
+  onBuiltInChecksChange?: (trackerId: string, checks: Record<string, boolean>) => void;
 }
 
 export const TodaySession: React.FC<TodaySessionProps> = ({
@@ -134,6 +138,10 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
   onUpdateVideoNote,
   onDeleteVideoNote,
   onToggleBookmarkVideoNote,
+  syncedCustomTasks,
+  syncedBuiltInChecks,
+  onCustomTasksChange,
+  onBuiltInChecksChange,
 }) => {
   const effectiveProfile = React.useMemo(
     () => learnerProfile || createDefaultLearnerProfile('Software Engineer'),
@@ -247,37 +255,45 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
       setIsExerciseExpanded(false);
 
       try {
-        const savedTasks = localStorage.getItem(`devtrack_custom_tasks_${activeTracker.id}`);
-        if (savedTasks) {
-          setCustomTasks(JSON.parse(savedTasks));
+        if (Array.isArray(syncedCustomTasks)) {
+          setCustomTasks(syncedCustomTasks);
         } else {
-          setCustomTasks([
-            {
-              id: `default-task-1-${activeTracker.id}`,
-              title: `Complete 1 hands-on coding exercise for ${activeTracker.title}`,
-              category: 'practice',
-              estimatedMinutes: 25,
-              completed: false,
-            },
-            {
-              id: `default-task-2-${activeTracker.id}`,
-              title: `Summarize core concepts from today's ${activeTracker.category} lecture`,
-              category: 'revision',
-              estimatedMinutes: 10,
-              completed: false,
-            },
-          ]);
+          const savedTasks = localStorage.getItem(`devtrack_custom_tasks_${activeTracker.id}`);
+          if (savedTasks) {
+            setCustomTasks(JSON.parse(savedTasks));
+          } else {
+            setCustomTasks([
+              {
+                id: `default-task-1-${activeTracker.id}`,
+                title: `Complete 1 hands-on coding exercise for ${activeTracker.title}`,
+                category: 'practice',
+                estimatedMinutes: 25,
+                completed: false,
+              },
+              {
+                id: `default-task-2-${activeTracker.id}`,
+                title: `Summarize core concepts from today's ${activeTracker.category} lecture`,
+                category: 'revision',
+                estimatedMinutes: 10,
+                completed: false,
+              },
+            ]);
+          }
         }
       } catch {
         setCustomTasks([]);
       }
 
       try {
-        const savedBuiltIn = localStorage.getItem(`devtrack_builtin_checks_${activeTracker.id}`);
-        if (savedBuiltIn) {
-          setBuiltInChecks(JSON.parse(savedBuiltIn));
+        if (syncedBuiltInChecks && typeof syncedBuiltInChecks === 'object') {
+          setBuiltInChecks(syncedBuiltInChecks);
         } else {
-          setBuiltInChecks({});
+          const savedBuiltIn = localStorage.getItem(`devtrack_builtin_checks_${activeTracker.id}`);
+          if (savedBuiltIn) {
+            setBuiltInChecks(JSON.parse(savedBuiltIn));
+          } else {
+            setBuiltInChecks({});
+          }
         }
       } catch {
         setBuiltInChecks({});
@@ -290,24 +306,34 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
     activeTracker?.dailyMinutesTarget,
   ]);
 
-  // Persist custom tasks
+  // Apply cloud-hydrated custom tasks / built-in checks when logging in on another device
   useEffect(() => {
-    if (!activeTracker) return;
-    try {
-      localStorage.setItem(`devtrack_custom_tasks_${activeTracker.id}`, JSON.stringify(customTasks));
-    } catch {}
-  }, [customTasks, activeTracker]);
-
-  // Persist built-in checks
-  useEffect(() => {
-    if (!activeTracker) return;
-    try {
-      localStorage.setItem(
-        `devtrack_builtin_checks_${activeTracker.id}`,
-        JSON.stringify(builtInChecks)
+    if (Array.isArray(syncedCustomTasks)) {
+      setCustomTasks(prev =>
+        JSON.stringify(prev) === JSON.stringify(syncedCustomTasks) ? prev : syncedCustomTasks
       );
+    }
+  }, [syncedCustomTasks]);
+
+  useEffect(() => {
+    if (syncedBuiltInChecks && typeof syncedBuiltInChecks === 'object') {
+      setBuiltInChecks(prev =>
+        JSON.stringify(prev) === JSON.stringify(syncedBuiltInChecks) ? prev : syncedBuiltInChecks
+      );
+    }
+  }, [syncedBuiltInChecks]);
+
+  const persistCustomTasks = (trackerId: string, nextTasks: StudyTask[]) => {
+    try {
+      localStorage.setItem(`devtrack_custom_tasks_${trackerId}`, JSON.stringify(nextTasks));
     } catch {}
-  }, [builtInChecks, activeTracker]);
+  };
+
+  const persistBuiltInChecks = (trackerId: string, nextChecks: Record<string, boolean>) => {
+    try {
+      localStorage.setItem(`devtrack_builtin_checks_${trackerId}`, JSON.stringify(nextChecks));
+    } catch {}
+  };
 
   const [localSelectedLessonId, setLocalSelectedLessonId] = useState<string | null>(null);
   const [seekTimestampSeconds, setSeekTimestampSeconds] = useState<number>(0);
@@ -443,20 +469,28 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
     if (task.id.startsWith('practice-') || task.id.startsWith('notes-')) {
       const nextVal = !builtInChecks[task.id];
       if (nextVal) soundAlert.playCompletionChime();
-      setBuiltInChecks(prev => ({ ...prev, [task.id]: nextVal }));
+      const nextChecks = { ...builtInChecks, [task.id]: nextVal };
+      setBuiltInChecks(nextChecks);
+      if (activeTracker) {
+        persistBuiltInChecks(activeTracker.id, nextChecks);
+        onBuiltInChecksChange?.(activeTracker.id, nextChecks);
+      }
       return;
     }
 
-    setCustomTasks(prev =>
-      prev.map(t => {
-        if (t.id === task.id) {
-          const next = !t.completed;
-          if (next) soundAlert.playCompletionChime();
-          return { ...t, completed: next };
-        }
-        return t;
-      })
-    );
+    const nextTasks = customTasks.map(t => {
+      if (t.id === task.id) {
+        const next = !t.completed;
+        if (next) soundAlert.playCompletionChime();
+        return { ...t, completed: next };
+      }
+      return t;
+    });
+    setCustomTasks(nextTasks);
+    if (activeTracker) {
+      persistCustomTasks(activeTracker.id, nextTasks);
+      onCustomTasksChange?.(activeTracker.id, nextTasks);
+    }
   };
 
   // Add a new custom learner task
@@ -473,7 +507,12 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
       completed: false,
     };
 
-    setCustomTasks(prev => [...prev, newTask]);
+    const nextTasks = [...customTasks, newTask];
+    setCustomTasks(nextTasks);
+    if (activeTracker) {
+      persistCustomTasks(activeTracker.id, nextTasks);
+      onCustomTasksChange?.(activeTracker.id, nextTasks);
+    }
     setNewTaskTitle('');
     setToastMessage('Task added to your daily study checklist.');
     setTimeout(() => setToastMessage(null), 2500);
@@ -481,7 +520,12 @@ export const TodaySession: React.FC<TodaySessionProps> = ({
 
   // Delete a custom learner task
   const handleDeleteCustomTask = (taskId: string) => {
-    setCustomTasks(prev => prev.filter(t => t.id !== taskId));
+    const nextTasks = customTasks.filter(t => t.id !== taskId);
+    setCustomTasks(nextTasks);
+    if (activeTracker) {
+      persistCustomTasks(activeTracker.id, nextTasks);
+      onCustomTasksChange?.(activeTracker.id, nextTasks);
+    }
   };
 
   // Interval timer tick

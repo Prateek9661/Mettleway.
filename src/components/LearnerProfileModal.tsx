@@ -30,6 +30,7 @@ import {
   PACING_PRESETS,
   applyPacingPresetToProfile,
   computeProfileCourseAnalytics,
+  sanitizeSafeExternalHttpUrl,
 } from '../utils/studyWorkspaceLogic';
 
 interface LearnerProfileModalProps {
@@ -591,17 +592,21 @@ export const LearnerProfileModal: React.FC<LearnerProfileModalProps> = ({
                             </button>
                           )}
 
-                          {course.sourceUrl && (
-                            <a
-                              href={course.sourceUrl}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg transition-colors"
-                              title="Open source playlist on YouTube"
-                            >
-                              <ExternalLink className="w-3.5 h-3.5" />
-                            </a>
-                          )}
+                          {(() => {
+                            const safeSourceUrl = sanitizeSafeExternalHttpUrl(course.sourceUrl);
+                            if (!safeSourceUrl) return null;
+                            return (
+                              <a
+                                href={safeSourceUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-lg transition-colors"
+                                title="Open source playlist on YouTube"
+                              >
+                                <ExternalLink className="w-3.5 h-3.5" />
+                              </a>
+                            );
+                          })()}
                         </div>
                       </div>
                     </div>

@@ -1,16 +1,16 @@
-import {
+import type {
   DiscoveredPlaylistCandidate,
   PlaylistDiscoveryResult,
   PlaylistLessonItem,
   Tracker,
   Module,
   Lesson,
-} from '../types';
+} from '../types.ts';
 import {
   parseYouTubeSourceUrl,
   normalizeCourseSeriesTitle,
   getCourseThemeTokens,
-} from './studyWorkspaceLogic';
+} from './studyWorkspaceLogic.ts';
 
 export const PLAYLIST_FALLBACK_MESSAGE =
   "We couldn't automatically identify the complete playlist. Please paste the playlist URL or choose another import method.";
@@ -777,6 +777,8 @@ interface CatalogPlaylistDefinition {
   channelId: string;
   channelTitle: string;
   category: string;
+  catalogLectureCount?: number;
+  estimatedViews?: number;
   videos: Array<{ videoId: string; title: string; durationMinutes: number }>;
 }
 
@@ -788,6 +790,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCJihyK0A38SZ6SdJirEdIOw',
     channelTitle: 'Gate Smashers',
     category: 'DBMS & SQL',
+    catalogLectureCount: 95,
+    estimatedViews: 14800000,
     videos: [
       { videoId: 'kBdlM6hNDAE', title: 'Lec-1: Introduction to DBMS (Database Management System) With Real Life Examples', durationMinutes: 22 },
       { videoId: '3EJlovevfcA', title: 'Lec-2: File System vs DBMS | Disadvantages of File System', durationMinutes: 18 },
@@ -825,6 +829,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCJihyK0A38SZ6SdJirEdIOw',
     channelTitle: 'Gate Smashers',
     category: 'Operating Systems',
+    catalogLectureCount: 78,
+    estimatedViews: 12600000,
     videos: [
       { videoId: 'bkSWJJZNgf8', title: 'Lec-1: Introduction to Operating System and its Functions', durationMinutes: 24 },
       { videoId: 'VjPgYcQqqN0', title: 'Lec-2: Types of Operating Systems (Batch, Multiprogramming, Multitasking, Real-Time)', durationMinutes: 22 },
@@ -843,6 +849,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCJihyK0A38SZ6SdJirEdIOw',
     channelTitle: 'Gate Smashers',
     category: 'Computer Networks',
+    catalogLectureCount: 84,
+    estimatedViews: 11200000,
     videos: [
       { videoId: 'JFF2vJaN0Cw', title: 'Lec-1: Introduction to Computer Networks & Network Topologies', durationMinutes: 22 },
       { videoId: 'vv4y_uOneC0', title: 'Lec-2: OSI Model 7 Layers Explained with Real-Time Packet Flow', durationMinutes: 30 },
@@ -860,6 +868,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCeVMnSShP_Iviwkknt83cww',
     channelTitle: 'CodeWithHarry',
     category: 'AI & ML',
+    catalogLectureCount: 100,
+    estimatedViews: 24500000,
     videos: [
       { videoId: '7wnove7K-ZQ', title: 'Day 1: Introduction to Programming & Python Installation', durationMinutes: 20 },
       { videoId: 'Tto8TS-fJQU', title: 'Day 2: Modules, Pip & First Python Script Execution', durationMinutes: 18 },
@@ -880,6 +890,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCJskGeByzRRSvmOyZOz61ig',
     channelTitle: 'take U forward',
     category: 'DSA',
+    catalogLectureCount: 190,
+    estimatedViews: 29400000,
     videos: [
       { videoId: 'EAR7De6Goz4', title: 'Lec 1: C++ STL & Time/Space Complexity Big-O Analysis', durationMinutes: 40 },
       { videoId: 'tNm_NNSB3_w', title: 'Lec 2: Recursion Fundamentals, Recursion Tree & Backtracking', durationMinutes: 38 },
@@ -899,6 +911,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCNQ6FEtztATuaVhZKCY28Yw',
     channelTitle: 'Chai aur Code',
     category: 'Web Development',
+    catalogLectureCount: 51,
+    estimatedViews: 16200000,
     videos: [
       { videoId: 'Hr5iLG7sUa0', title: 'Lec 1: JavaScript Engine, V8 Runtime & Execution Context', durationMinutes: 30 },
       { videoId: 'yY0bKZNYmJs', title: 'Lec 2: Call Stack, Hoisting, Closures & Lexical Scope', durationMinutes: 36 },
@@ -915,6 +929,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCeVMnSShP_Iviwkknt83cww',
     channelTitle: 'CodeWithHarry',
     category: 'Web Development',
+    catalogLectureCount: 75,
+    estimatedViews: 13900000,
     videos: [
       { videoId: 'RGKi6LSPDLU', title: 'Lec 1: Introduction to React JS, Virtual DOM & Project Setup', durationMinutes: 28 },
       { videoId: 'bMknfKXIFA8', title: 'Lec 2: JSX Syntax, Functional Components & Props Architecture', durationMinutes: 35 },
@@ -932,6 +948,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCNQ6FEtztATuaVhZKCY28Yw',
     channelTitle: 'Chai aur Code',
     category: 'Web Development',
+    catalogLectureCount: 34,
+    estimatedViews: 9400000,
     videos: [
       { videoId: 'vz1RlUyrc3w', title: 'Lec 1: React JS Roadmap & How React Fiber Works Under the Hood', durationMinutes: 30 },
       { videoId: 'FxgM9k1rg0Q', title: 'Lec 2: Custom React Implementation, JSX & Tailwind Setup', durationMinutes: 34 },
@@ -948,6 +966,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UC59K-uG2A5ogwIrHw4bmlEg',
     channelTitle: 'Telusko',
     category: 'AI & ML',
+    catalogLectureCount: 110,
+    estimatedViews: 21800000,
     videos: [
       { videoId: 'QXeEoD0pB3E', title: 'Lec 1: Getting Started with Python & Interpreter Internals', durationMinutes: 22 },
       { videoId: 'rfscVS0vtbw', title: 'Lec 2: Variables, Lists, Tuples, Sets & Dictionaries in Python', durationMinutes: 36 },
@@ -964,6 +984,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCRPMAqdtSgd0Ipeef7iFsKw',
     channelTitle: 'Gaurav Sen',
     category: 'System Design',
+    catalogLectureCount: 12,
+    estimatedViews: 8700000,
     videos: [
       { videoId: 'xpDnVSmNFX0', title: 'Lec 1: Horizontal vs Vertical Scaling & Load Balancing Basics', durationMinutes: 25 },
       { videoId: 'zaRkONedGr8', title: 'Lec 2: Consistent Hashing & Distributed Request Routing', durationMinutes: 28 },
@@ -980,6 +1002,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCBG2Y2aB4aT3L2V9s7g8F0w',
     channelTitle: 'Kunal Kushwaha',
     category: 'DSA',
+    catalogLectureCount: 68,
+    estimatedViews: 18500000,
     videos: [
       { videoId: 'rZ41y93P2Qo', title: 'Lec 1: Java Architecture, JVM Memory Model & First Program', durationMinutes: 32 },
       { videoId: 'TAtrPoaJ7gc', title: 'Lec 2: Conditionals, Loops, Methods & Memory References in Java', durationMinutes: 38 },
@@ -996,6 +1020,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCh9nVJoWXmFb7sLApWGcLPQ',
     channelTitle: 'codebasics',
     category: 'AI & ML',
+    catalogLectureCount: 21,
+    estimatedViews: 10300000,
     videos: [
       { videoId: 'gmvvaobm7eQ', title: 'Lec 1: Machine Learning Roadmap, Supervised vs Unsupervised Learning', durationMinutes: 24 },
       { videoId: '8jazNUpO3lQ', title: 'Lec 2: Linear Regression, Cost Function & Gradient Descent', durationMinutes: 32 },
@@ -1012,6 +1038,8 @@ export const VERIFIED_PUBLIC_PLAYLIST_CATALOG: CatalogPlaylistDefinition[] = [
     channelId: 'UCdngmbVKX1Tgre699-XLlUA',
     channelTitle: 'TechWorld with Nana',
     category: 'DevOps',
+    catalogLectureCount: 8,
+    estimatedViews: 15100000,
     videos: [
       { videoId: '3c-iBn73dDE', title: 'Lec 1: Docker Architecture — Images, Containers & Registries', durationMinutes: 28 },
       { videoId: 'pTFZFxd4hOI', title: 'Lec 2: Writing Production Dockerfiles & Multi-Stage Builds', durationMinutes: 32 },
@@ -1817,6 +1845,12 @@ export function buildTrackerFromVerifiedLessons(options: {
 // Direct YouTube Course Search & Curated Fallback Discovery
 // ============================================================================
 
+export type YouTubeSearchOrder = 'relevance' | 'viewCount';
+export type MinPlaylistLengthFilter = 0 | 5 | 15;
+
+export const DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS = 25;
+export const MAX_YOUTUBE_SEARCH_MAX_RESULTS = 50;
+
 export interface YouTubePlaylistSearchItem {
   playlistId: string;
   title: string;
@@ -1824,7 +1858,9 @@ export interface YouTubePlaylistSearchItem {
   thumbnail: string;
   description: string;
   category?: string;
+  itemCount?: number;
   lessonCountHint?: number;
+  viewCountHint?: number;
   source: 'youtube_api' | 'curated_fallback';
 }
 
@@ -1833,9 +1869,69 @@ export interface YouTubeCourseSearchResponse {
   source: 'youtube_api' | 'curated_fallback';
   notice?: string;
   results: YouTubePlaylistSearchItem[];
+  nextPageToken?: string | null;
+  totalResults: number;
+  order?: YouTubeSearchOrder;
 }
 
 const VALID_PLAYLIST_ID_REGEX = /^[A-Za-z0-9_-]{8,80}$/;
+
+export function normalizeSearchMaxResults(maxResults?: number): number {
+  const numeric = Number(maxResults);
+  if (!Number.isFinite(numeric) || numeric <= 0) {
+    return DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS;
+  }
+  return Math.max(1, Math.min(MAX_YOUTUBE_SEARCH_MAX_RESULTS, Math.floor(numeric)));
+}
+
+export function normalizeSearchOrder(order?: string): YouTubeSearchOrder {
+  return String(order || '').trim() === 'viewCount' ? 'viewCount' : 'relevance';
+}
+
+export function getPlaylistLectureCount(item: YouTubePlaylistSearchItem): number {
+  if (typeof item.itemCount === 'number' && Number.isFinite(item.itemCount) && item.itemCount >= 0) {
+    return Math.floor(item.itemCount);
+  }
+  if (
+    typeof item.lessonCountHint === 'number' &&
+    Number.isFinite(item.lessonCountHint) &&
+    item.lessonCountHint >= 0
+  ) {
+    return Math.floor(item.lessonCountHint);
+  }
+  return 0;
+}
+
+export function filterPlaylistsByMinLength(
+  items: YouTubePlaylistSearchItem[],
+  minLectures: MinPlaylistLengthFilter
+): YouTubePlaylistSearchItem[] {
+  if (!minLectures || minLectures <= 0) {
+    return items;
+  }
+  return items.filter(item => getPlaylistLectureCount(item) >= minLectures);
+}
+
+export function mergeUniquePlaylistPages(
+  existing: YouTubePlaylistSearchItem[],
+  incoming: YouTubePlaylistSearchItem[]
+): YouTubePlaylistSearchItem[] {
+  if (incoming.length === 0) return existing;
+  const seen = new Set(existing.map(item => item.playlistId));
+  const merged = [...existing];
+  for (const item of incoming) {
+    if (!seen.has(item.playlistId)) {
+      seen.add(item.playlistId);
+      merged.push(item);
+    }
+  }
+  return merged;
+}
+
+export function formatTotalResultsCount(totalResults: number): string {
+  const safe = Number.isFinite(totalResults) && totalResults >= 0 ? Math.floor(totalResults) : 0;
+  return safe.toLocaleString('en-US');
+}
 
 export function decodeSearchHtmlEntities(input: string): string {
   return String(input || '')
@@ -1893,14 +1989,10 @@ const SEARCH_TOPIC_SYNONYMS: Record<string, string[]> = {
   fullstack: ['web', 'javascript', 'react', 'full-stack'],
 };
 
-/**
- * Searches the curated verified playlist catalog by topic keywords and returns up to `maxResults` items.
- */
-export function searchCuratedYouTubePlaylists(
+function getRankedCuratedPlaylists(
   rawQuery: string,
-  maxResults: number = 8
+  order: YouTubeSearchOrder = 'relevance'
 ): YouTubePlaylistSearchItem[] {
-  const clampedMax = Math.max(1, Math.min(8, Number(maxResults) || 8));
   const cleanQuery = String(rawQuery || '').trim().slice(0, 120).toLowerCase();
 
   // Exclude internal crash-revision duplicate from general browse unless matched tightly
@@ -1910,6 +2002,10 @@ export function searchCuratedYouTubePlaylists(
 
   const mapToItem = (cat: CatalogPlaylistDefinition): YouTubePlaylistSearchItem => {
     const firstVideoId = cat.videos[0]?.videoId || 'EAR7De6Goz4';
+    const lectureCount =
+      typeof cat.catalogLectureCount === 'number' && cat.catalogLectureCount > 0
+        ? cat.catalogLectureCount
+        : cat.videos.length;
     return {
       playlistId: cat.playlistId,
       title: cat.title,
@@ -1917,19 +2013,40 @@ export function searchCuratedYouTubePlaylists(
       thumbnail: getYouTubeThumbnailUrl(firstVideoId),
       description: cat.description,
       category: cat.category,
-      lessonCountHint: cat.videos.length,
+      itemCount: lectureCount,
+      lessonCountHint: lectureCount,
+      viewCountHint: cat.estimatedViews,
       source: 'curated_fallback',
     };
   };
 
   if (!cleanQuery) {
-    return baseCatalog.slice(0, clampedMax).map(mapToItem);
+    const allItems = baseCatalog.map(mapToItem);
+    if (order === 'viewCount') {
+      return [...allItems].sort((a, b) => (b.viewCountHint || 0) - (a.viewCountHint || 0));
+    }
+    return allItems;
   }
 
   const rawTokens = cleanQuery
     .replace(/[^a-z0-9+#]+/g, ' ')
     .split(/\s+/)
-    .filter(tok => tok.length >= 2 && !['full', 'course', 'tutorial', 'playlist', 'for', 'the', 'and', 'with', 'complete', 'beginners'].includes(tok));
+    .filter(
+      tok =>
+        tok.length >= 2 &&
+        ![
+          'full',
+          'course',
+          'tutorial',
+          'playlist',
+          'for',
+          'the',
+          'and',
+          'with',
+          'complete',
+          'beginners',
+        ].includes(tok)
+    );
 
   const expandedTokens = new Set<string>(rawTokens);
   for (const tok of rawTokens) {
@@ -1966,46 +2083,158 @@ export function searchCuratedYouTubePlaylists(
     return { cat, score, idx };
   });
 
-  const matched = scored
-    .filter(entry => entry.score > 0)
-    .sort((a, b) => (b.score !== a.score ? b.score - a.score : a.idx - b.idx));
-
+  const matched = scored.filter(entry => entry.score > 0);
   if (matched.length > 0) {
-    // Include matched first; if fewer than 4, don't pad with unrelated topics so results stay crisp & relevant
-    return matched.slice(0, clampedMax).map(m => mapToItem(m.cat));
+    matched.sort((a, b) => {
+      if (order === 'viewCount') {
+        const diff = (b.cat.estimatedViews || 0) - (a.cat.estimatedViews || 0);
+        if (diff !== 0) return diff;
+      }
+      return b.score !== a.score ? b.score - a.score : a.idx - b.idx;
+    });
+    return matched.map(m => mapToItem(m.cat));
   }
 
-  // Broad/unrecognized topic fallback: return top flagship curated courses
-  return baseCatalog.slice(0, Math.min(clampedMax, 6)).map(mapToItem);
+  // Broad/unrecognized topic fallback: return full curated catalog without an artificial 8-item cap
+  const fallbackAll = baseCatalog.map(mapToItem);
+  if (order === 'viewCount') {
+    return [...fallbackAll].sort((a, b) => (b.viewCountHint || 0) - (a.viewCountHint || 0));
+  }
+  return fallbackAll;
+}
+
+/**
+ * Paginated search over the curated verified playlist catalog (supports up to 50 items per page,
+ * offset pageToken pagination, and Relevance / Most Viewed sorting).
+ */
+export function searchCuratedYouTubePlaylistsPaginated(options: {
+  query: string;
+  maxResults?: number;
+  pageToken?: string;
+  order?: YouTubeSearchOrder;
+}): {
+  results: YouTubePlaylistSearchItem[];
+  nextPageToken: string | null;
+  totalResults: number;
+} {
+  const clampedMax = normalizeSearchMaxResults(options.maxResults);
+  const cleanOrder = normalizeSearchOrder(options.order);
+  const allMatched = getRankedCuratedPlaylists(options.query, cleanOrder);
+
+  const parsedOffset = options.pageToken ? parseInt(String(options.pageToken), 10) : 0;
+  const startOffset =
+    Number.isFinite(parsedOffset) && parsedOffset >= 0 && parsedOffset < allMatched.length
+      ? parsedOffset
+      : 0;
+
+  const pageSlice = allMatched.slice(startOffset, startOffset + clampedMax);
+  const nextOffset = startOffset + pageSlice.length;
+  const nextPageToken = nextOffset < allMatched.length ? String(nextOffset) : null;
+
+  return {
+    results: pageSlice,
+    nextPageToken,
+    totalResults: allMatched.length,
+  };
+}
+
+/**
+ * Searches the curated verified playlist catalog by topic keywords and returns up to `maxResults` items (default 25, max 50).
+ */
+export function searchCuratedYouTubePlaylists(
+  rawQuery: string,
+  maxResults: number = DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+  order: YouTubeSearchOrder = 'relevance'
+): YouTubePlaylistSearchItem[] {
+  return searchCuratedYouTubePlaylistsPaginated({
+    query: rawQuery,
+    maxResults,
+    order,
+  }).results;
+}
+
+/**
+ * Fetches exact `contentDetails.itemCount` for a batch of playlist IDs via YouTube Data API v3 `playlists.list`.
+ */
+export async function fetchPlaylistItemCounts(
+  playlistIds: string[],
+  apiKey: string,
+  fetchFn: FetchLike = fetch as unknown as FetchLike
+): Promise<Map<string, number>> {
+  const counts = new Map<string, number>();
+  const cleanApiKey = String(apiKey || '').trim();
+  const uniqueIds = Array.from(
+    new Set(playlistIds.map(id => String(id || '').trim()).filter(id => VALID_PLAYLIST_ID_REGEX.test(id)))
+  );
+
+  if (!cleanApiKey || uniqueIds.length === 0) {
+    return counts;
+  }
+
+  for (let i = 0; i < uniqueIds.length; i += 50) {
+    const chunk = uniqueIds.slice(i, i + 50);
+    try {
+      const endpoint =
+        `https://www.googleapis.com/youtube/v3/playlists?part=contentDetails` +
+        `&id=${encodeURIComponent(chunk.join(','))}&maxResults=50&key=${encodeURIComponent(cleanApiKey)}`;
+      const res = await fetchFn(endpoint);
+      if (!res.ok) continue;
+      const data = await res.json().catch(() => ({}));
+      if (Array.isArray(data?.items)) {
+        for (const item of data.items) {
+          const id = String(item?.id || '').trim();
+          const itemCount = Number(item?.contentDetails?.itemCount);
+          if (id && Number.isFinite(itemCount) && itemCount >= 0) {
+            counts.set(id, Math.floor(itemCount));
+          }
+        }
+      }
+    } catch {
+      // Gracefully skip itemCount enrichment if playlists.list fails
+    }
+  }
+
+  return counts;
 }
 
 /**
  * Searches YouTube playlists by plain topic query using YouTube Data API v3
- * (`search?part=snippet&type=playlist&maxResults=8&q=...`), with automatic fallback
- * to Mettleway.'s curated playlist catalog when no API key is set or quota is exceeded.
+ * (`search?part=snippet&type=playlist&maxResults=25..50&order=relevance|viewCount&q=...`)
+ * without hardcoding any channels or creators, enriches every returned playlist with
+ * `contentDetails.itemCount` via `playlists.list`, and preserves `nextPageToken` + `pageInfo.totalResults`.
+ * Automatically falls back to Mettleway.'s curated playlist catalog when no API key is set or quota is exceeded.
  */
 export async function searchYouTubeCoursePlaylists(options: {
   query: string;
   apiKey?: string;
   maxResults?: number;
+  pageToken?: string;
+  order?: YouTubeSearchOrder;
   fetchFn?: FetchLike;
 }): Promise<YouTubeCourseSearchResponse> {
   const {
     query,
     apiKey = '',
-    maxResults = 8,
+    maxResults = DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+    pageToken = '',
+    order = 'relevance',
     fetchFn = fetch as unknown as FetchLike,
   } = options;
 
   const cleanQuery = String(query || '').trim().slice(0, 120);
-  const clampedMax = Math.max(1, Math.min(8, Number(maxResults) || 8));
+  const clampedMax = normalizeSearchMaxResults(maxResults);
+  const cleanOrder = normalizeSearchOrder(order);
+  const cleanPageToken = String(pageToken || '').trim().slice(0, 128);
   const cleanApiKey = String(apiKey || '').trim();
 
   if (cleanApiKey && cleanQuery) {
     try {
-      const endpoint =
+      let endpoint =
         `https://www.googleapis.com/youtube/v3/search?part=snippet&type=playlist` +
-        `&maxResults=${clampedMax}&q=${encodeURIComponent(cleanQuery)}&key=${encodeURIComponent(cleanApiKey)}&relevanceLanguage=en`;
+        `&maxResults=${clampedMax}&q=${encodeURIComponent(cleanQuery)}&key=${encodeURIComponent(cleanApiKey)}&order=${cleanOrder}&relevanceLanguage=en`;
+      if (cleanPageToken) {
+        endpoint += `&pageToken=${encodeURIComponent(cleanPageToken)}`;
+      }
 
       const res = await fetchFn(endpoint);
       const data = await res.json().catch(() => ({}));
@@ -2048,15 +2277,52 @@ export async function searchYouTubeCoursePlaylists(options: {
         }
 
         if (parsedResults.length > 0) {
+          // Enrich returned playlists with exact contentDetails.itemCount via playlists.list
+          const itemCounts = await fetchPlaylistItemCounts(
+            parsedResults.map(r => r.playlistId),
+            cleanApiKey,
+            fetchFn
+          );
+
+          const enrichedResults = parsedResults.map(item => {
+            const count = itemCounts.get(item.playlistId);
+            if (typeof count === 'number') {
+              return {
+                ...item,
+                itemCount: count,
+                lessonCountHint: count,
+              };
+            }
+            return item;
+          });
+
+          const nextPageToken =
+            typeof data?.nextPageToken === 'string' && data.nextPageToken.trim()
+              ? data.nextPageToken.trim()
+              : null;
+          const rawTotal = Number(data?.pageInfo?.totalResults);
+          const totalResults =
+            Number.isFinite(rawTotal) && rawTotal >= enrichedResults.length
+              ? Math.floor(rawTotal)
+              : enrichedResults.length;
+
           return {
             query: cleanQuery,
             source: 'youtube_api',
-            results: parsedResults,
+            results: enrichedResults,
+            nextPageToken,
+            totalResults,
+            order: cleanOrder,
           };
         }
       }
 
-      const fallbackResults = searchCuratedYouTubePlaylists(cleanQuery, clampedMax);
+      const fallbackPage = searchCuratedYouTubePlaylistsPaginated({
+        query: cleanQuery,
+        maxResults: clampedMax,
+        pageToken: cleanPageToken,
+        order: cleanOrder,
+      });
       const isQuota =
         res.status === 403 ||
         res.status === 429 ||
@@ -2066,20 +2332,38 @@ export async function searchYouTubeCoursePlaylists(options: {
         query: cleanQuery,
         source: 'curated_fallback',
         notice: isQuota
-          ? 'YouTube API daily quota reached — showing Mettleway. curated top playlists.'
-          : 'Showing Mettleway. curated top playlists for your search.',
-        results: fallbackResults,
+          ? 'YouTube API daily quota reached — showing Mettleway. curated playlists.'
+          : 'Showing Mettleway. curated playlists for your search.',
+        results: fallbackPage.results,
+        nextPageToken: fallbackPage.nextPageToken,
+        totalResults: fallbackPage.totalResults,
+        order: cleanOrder,
       };
     } catch {
-      const fallbackResults = searchCuratedYouTubePlaylists(cleanQuery, clampedMax);
+      const fallbackPage = searchCuratedYouTubePlaylistsPaginated({
+        query: cleanQuery,
+        maxResults: clampedMax,
+        pageToken: cleanPageToken,
+        order: cleanOrder,
+      });
       return {
         query: cleanQuery,
         source: 'curated_fallback',
-        notice: 'Showing Mettleway. curated top playlists (live YouTube search temporarily unreachable).',
-        results: fallbackResults,
+        notice: 'Showing Mettleway. curated playlists (live YouTube search temporarily unreachable).',
+        results: fallbackPage.results,
+        nextPageToken: fallbackPage.nextPageToken,
+        totalResults: fallbackPage.totalResults,
+        order: cleanOrder,
       };
     }
   }
+
+  const curatedPage = searchCuratedYouTubePlaylistsPaginated({
+    query: cleanQuery,
+    maxResults: clampedMax,
+    pageToken: cleanPageToken,
+    order: cleanOrder,
+  });
 
   return {
     query: cleanQuery,
@@ -2087,7 +2371,10 @@ export async function searchYouTubeCoursePlaylists(options: {
     notice: cleanQuery
       ? 'Showing Mettleway. curated playlists ready for instant enrollment.'
       : 'Popular Mettleway. courses ready for instant enrollment.',
-    results: searchCuratedYouTubePlaylists(cleanQuery, clampedMax),
+    results: curatedPage.results,
+    nextPageToken: curatedPage.nextPageToken,
+    totalResults: curatedPage.totalResults,
+    order: cleanOrder,
   };
 }
 

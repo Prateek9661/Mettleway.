@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Navbar } from './components/Navbar';
 import { TodaySession } from './components/TodaySession';
 import { CurriculumRoadmap } from './components/CurriculumRoadmap';
@@ -14,7 +14,12 @@ import { MyProfileView } from './components/MyProfileView';
 import { MyNotesLibraryView } from './components/MyNotesLibraryView';
 import { LockDailyScheduleModal } from './components/LockDailyScheduleModal';
 import { AboutMettlewayModal } from './components/AboutMettlewayModal';
-import { Tracker, StudySquad, LearnerProfile, DailyLogEntry, NoteTag } from './types';
+import {
+  AuthAccountModal,
+  AuthUserSummary,
+  AuthSuccessPayload,
+} from './components/AuthAccountModal';
+import { Tracker, StudySquad, LearnerProfile, DailyLogEntry, NoteTag, StudyTask } from './types';
 import { PRESET_TRACKERS, INITIAL_SQUADS, INITIAL_DAILY_LOGS } from './utils/mockPresets';
 import { soundAlert } from './utils/audioAlert';
 import {
@@ -44,6 +49,9 @@ import {
   formatSecondsToTimestamp,
   isLearnerProfileCreated,
   DEFAULT_AVATAR_OPTIONS,
+  DEFAULT_METTLEWAY_CLASS_TIME_24,
+  DEFAULT_METTLEWAY_CLASS_DURATION_MINS,
+  formatTime24To12Hour,
   MettlewayScheduleData,
   loadMettlewaySchedule,
   saveMettlewaySchedule,
@@ -63,7 +71,11 @@ import {
 } from 'lucide-react';
 import {
   YouTubePlaylistSearchItem,
+  YouTubeSearchOrder,
+  MinPlaylistLengthFilter,
+  DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
   detectSearchOrUrlMode,
+  mergeUniquePlaylistPages,
 } from './utils/youtubePlaylistDiscovery';
 import {
   YouTubeCourseSearchResults,
@@ -90,7 +102,25 @@ export default function App() {
     return createDefaultLearnerProfile('Software Engineer');
   });
 
-  const currentUserId = learnerProfile.userId || 'default-learner';
+  // Cross-device account authentication state (session token held strictly in memory)
+  const [authToken, setAuthToken] = useState<string | null>(null);
+  const [authUser, setAuthUser] = useState<AuthUserSummary | null>(null);
+  const [isAuthModalOpen, setIsAuthModalOpen] = useState<boolean>(false);
+  const [isSyncingCloud, setIsSyncingCloud] = useState<boolean>(false);
+  const [lastCloudSyncAt, setLastCloudSyncAt] = useState<string | null>(null);
+  const [cloudSyncError, setCloudSyncError] = useState<string | null>(null);
+  const authTokenRef = useRef<string | null>(null);
+  const isHydratingFromCloudRef = useRef<boolean>(false);
+  const skipLocalPersistOnSignOutRef = useRef<boolean>(false);
+  const [sessionEpoch, setSessionEpoch] = useState<number>(0);
+
+  // Synced per-course custom tasks & built-in checklist checks
+  const [customTasksByTracker, setCustomTasksByTracker] = useState<Record<string, StudyTask[]>>({});
+  const [builtInChecksByTracker, setBuiltInChecksByTracker] = useState<
+    Record<string, Record<string, boolean>>
+  >({});
+
+  const currentUserId = authUser?.userId || learnerProfile.userId || 'default-learner';
 
   // Trackers state with localStorage persistence & automatic stale-curriculum repair
   const [trackers, setTrackers] = useState<Tracker[]>(() => {
@@ -172,13 +202,21 @@ export default function App() {
   const [headerInputMode, setHeaderInputMode] = useState<'search' | 'url'>('search');
   const [isHeaderSearchModalOpen, setIsHeaderSearchModalOpen] = useState<boolean>(false);
   const [headerSearchQuery, setHeaderSearchQuery] = useState<string>('');
+  const [headerLastSearchedQuery, setHeaderLastSearchedQuery] = useState<string>('');
   const [headerSearchResults, setHeaderSearchResults] = useState<YouTubePlaylistSearchItem[]>([]);
   const [headerSearchSource, setHeaderSearchSource] = useState<'youtube_api' | 'curated_fallback'>(
     'curated_fallback'
   );
   const [headerSearchNotice, setHeaderSearchNotice] = useState<string | undefined>(undefined);
+  const [headerSearchNextPageToken, setHeaderSearchNextPageToken] = useState<string | null>(null);
+  const [headerSearchTotalResults, setHeaderSearchTotalResults] = useState<number>(0);
+  const [headerSearchOrder, setHeaderSearchOrder] = useState<YouTubeSearchOrder>('relevance');
+  const [headerSearchMinLectures, setHeaderSearchMinLectures] =
+    useState<MinPlaylistLengthFilter>(0);
   const [isHeaderSearching, setIsHeaderSearching] = useState<boolean>(false);
+  const [isHeaderLoadingMore, setIsHeaderLoadingMore] = useState<boolean>(false);
   const [headerEnrollingPlaylistId, setHeaderEnrollingPlaylistId] = useState<string | null>(null);
+  const headerSearchRequestIdRef = useRef<number>(0);
   const [isProfileModalOpen, setIsProfileModalOpen] = useState<boolean>(false);
   const [isOnboardingModalOpen, setIsOnboardingModalOpen] = useState<boolean>(() => {
     try {
@@ -236,6 +274,7 @@ export default function App() {
 
   // Persist trackers (both default key and user-scoped key)
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       const payload = JSON.stringify(trackers);
       localStorage.setItem('devtrack_trackers', payload);
@@ -250,6 +289,7 @@ export default function App() {
 
   // Persist active tracker ID and reset selectedLessonId when switching courses
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       localStorage.setItem('devtrack_active_tracker_id', activeTrackerId);
       localStorage.setItem(
@@ -261,6 +301,7 @@ export default function App() {
 
   // Persist dailyLogs
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       localStorage.setItem(
         getUserScopedStorageKey(currentUserId, 'devtrack_daily_logs'),
@@ -271,6 +312,7 @@ export default function App() {
 
   // Persist squads
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       localStorage.setItem('devtrack_squads', JSON.stringify(squads));
     } catch {}
@@ -278,6 +320,7 @@ export default function App() {
 
   // Persist streak and keep mettleway_schedule streak synchronized
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       localStorage.setItem('devtrack_streak', streakDays.toString());
       const updated = saveMettlewaySchedule({ streakDays });
@@ -287,29 +330,305 @@ export default function App() {
 
   // Persist learner profile
   useEffect(() => {
+    if (skipLocalPersistOnSignOutRef.current) return;
     try {
       localStorage.setItem('devtrack_learner_profile', JSON.stringify(learnerProfile));
     } catch {}
   }, [learnerProfile]);
 
-  // Background synchronization with user account backend store (/api/account/sync)
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetch('/api/account/sync', {
+  // Build JSON headers with in-memory Bearer token when authenticated
+  const buildAuthHeaders = (overrideToken?: string | null): Record<string, string> => {
+    const token = overrideToken !== undefined ? overrideToken : authTokenRef.current;
+    const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
+    }
+    return headers;
+  };
+
+  // Push full workspace snapshot to backend MongoDB API
+  const pushWorkspaceToCloud = async (overrides?: {
+    token?: string | null;
+    userId?: string;
+    trackers?: Tracker[];
+    activeTrackerId?: string;
+    streakDays?: number;
+    dailyLogs?: DailyLogEntry[];
+    customTasksByTracker?: Record<string, StudyTask[]>;
+    builtInChecksByTracker?: Record<string, Record<string, boolean>>;
+    mettlewaySchedule?: MettlewayScheduleData;
+    learnerProfile?: LearnerProfile;
+  }) => {
+    const effectiveToken = overrides?.token !== undefined ? overrides.token : authTokenRef.current;
+    const effectiveUserId = overrides?.userId || currentUserId;
+    if (!effectiveToken) {
+      // Guest preview stays local in browser storage until the user signs in
+      return;
+    }
+    setIsSyncingCloud(true);
+    try {
+      const res = await fetch('/api/account/sync', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: buildAuthHeaders(effectiveToken),
         body: JSON.stringify({
-          userId: currentUserId,
-          trackers,
-          activeTrackerId,
-          streakDays,
-          dailyLogs,
-          learnerProfile,
+          userId: effectiveUserId,
+          trackers: overrides?.trackers ?? trackers,
+          activeTrackerId: overrides?.activeTrackerId ?? activeTrackerId,
+          streakDays: overrides?.streakDays ?? streakDays,
+          dailyLogs: overrides?.dailyLogs ?? dailyLogs,
+          customTasksByTracker: overrides?.customTasksByTracker ?? customTasksByTracker,
+          builtInChecksByTracker: overrides?.builtInChecksByTracker ?? builtInChecksByTracker,
+          mettlewaySchedule: overrides?.mettlewaySchedule ?? mettlewaySchedule,
+          learnerProfile: overrides?.learnerProfile ?? learnerProfile,
         }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.ok && data?.success) {
+        setLastCloudSyncAt(data.updatedAt || new Date().toISOString());
+        setCloudSyncError(null);
+      } else if (effectiveToken) {
+        setCloudSyncError(data?.error || 'Could not sync changes to your account.');
+      }
+    } catch {
+      if (effectiveToken) {
+        setCloudSyncError('Offline or unreachable — changes are cached locally.');
+      }
+    } finally {
+      if (effectiveToken) {
+        setIsSyncingCloud(false);
+      }
+    }
+  };
+
+  // Handle successful Sign Up or Log In -> hydrate cross-device workspace from backend DB
+  const handleAuthSuccess = (payload: AuthSuccessPayload) => {
+    authTokenRef.current = payload.token;
+    setAuthToken(payload.token);
+    setAuthUser(payload.user);
+    setCloudSyncError(null);
+
+    const cloudWorkspace = payload.workspace;
+    const baseProfile =
+      cloudWorkspace?.learnerProfile ||
+      (payload.profile ? { ...learnerProfile, ...payload.profile } : learnerProfile);
+
+    const mergedProfile: LearnerProfile = {
+      ...baseProfile,
+      userId: payload.user.userId,
+      email: payload.user.email,
+      name: payload.user.name,
+      role: payload.user.role || baseProfile.role || 'Software Engineer',
+      avatarUrl: payload.user.avatarUrl || baseProfile.avatarUrl,
+      onboardingCompleted: true,
+    };
+
+    if (payload.mode === 'login' && cloudWorkspace && Array.isArray(cloudWorkspace.trackers)) {
+      isHydratingFromCloudRef.current = true;
+
+      const hydratedTrackers =
+        cloudWorkspace.trackers.length > 0
+          ? cloudWorkspace.trackers.map(t => sanitizeAndSyncTracker(t))
+          : PRESET_TRACKERS;
+      const hydratedActiveId =
+        cloudWorkspace.activeTrackerId &&
+        hydratedTrackers.some(t => t.id === cloudWorkspace.activeTrackerId)
+          ? cloudWorkspace.activeTrackerId
+          : hydratedTrackers[0]?.id || '';
+      const hydratedStreak = Number.isFinite(Number(cloudWorkspace.streakDays))
+        ? Number(cloudWorkspace.streakDays)
+        : streakDays;
+      const hydratedDailyLogs = Array.isArray(cloudWorkspace.dailyLogs)
+        ? cloudWorkspace.dailyLogs
+        : dailyLogs;
+      const hydratedCustomTasks =
+        cloudWorkspace.customTasksByTracker &&
+        typeof cloudWorkspace.customTasksByTracker === 'object'
+          ? cloudWorkspace.customTasksByTracker
+          : {};
+      const hydratedBuiltInChecks =
+        cloudWorkspace.builtInChecksByTracker &&
+        typeof cloudWorkspace.builtInChecksByTracker === 'object'
+          ? cloudWorkspace.builtInChecksByTracker
+          : {};
+
+      // Refresh local cache entries for offline fallback
+      try {
+        for (const [tid, tasks] of Object.entries(hydratedCustomTasks)) {
+          localStorage.setItem(`devtrack_custom_tasks_${tid}`, JSON.stringify(tasks));
+        }
+        for (const [tid, checks] of Object.entries(hydratedBuiltInChecks)) {
+          localStorage.setItem(`devtrack_builtin_checks_${tid}`, JSON.stringify(checks));
+        }
+      } catch {}
+
+      setLearnerProfile(mergedProfile);
+      setTrackers(hydratedTrackers);
+      setActiveTrackerId(hydratedActiveId);
+      setSelectedLessonId(null);
+      setStreakDays(hydratedStreak);
+      setDailyLogs(hydratedDailyLogs);
+      setCustomTasksByTracker(hydratedCustomTasks);
+      setBuiltInChecksByTracker(hydratedBuiltInChecks);
+
+      if (cloudWorkspace.mettlewaySchedule) {
+        const updatedSched = saveMettlewaySchedule({
+          ...cloudWorkspace.mettlewaySchedule,
+          streakDays: hydratedStreak,
+        });
+        setMettlewaySchedule(updatedSched);
+      }
+
+      setSessionEpoch(prev => prev + 1);
+
+      setLastCloudSyncAt(cloudWorkspace.updatedAt || new Date().toISOString());
+      showSmoothAlarmToast(
+        `Signed in as ${payload.user.name} — loaded ${hydratedTrackers.length} synced ${
+          hydratedTrackers.length === 1 ? 'course' : 'courses'
+        }.`
+      );
+
+      setTimeout(() => {
+        isHydratingFromCloudRef.current = false;
+      }, 750);
+    } else {
+      // Newly created account or first login without cloud snapshot -> push current workspace immediately
+      setLearnerProfile(mergedProfile);
+      void pushWorkspaceToCloud({
+        token: payload.token,
+        userId: payload.user.userId,
+        learnerProfile: mergedProfile,
+      });
+      showSmoothAlarmToast(
+        payload.mode === 'signup'
+          ? `Account created for ${payload.user.name} — your courses now sync across devices.`
+          : `Signed in as ${payload.user.name} — your workspace is synced to your account.`
+      );
+    }
+  };
+
+  // Manual "Sync Now" handler in Account modal
+  const handleManualSyncNow = async () => {
+    await pushWorkspaceToCloud();
+  };
+
+  // Sign out cleanly: revoke server session token & clear local active workspace without deleting cloud data
+  const handleSignOut = async () => {
+    const token = authTokenRef.current;
+    if (token) {
+      await fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: buildAuthHeaders(token),
       }).catch(() => {});
-    }, 600);
+    }
+
+    isHydratingFromCloudRef.current = true;
+    skipLocalPersistOnSignOutRef.current = true;
+    authTokenRef.current = null;
+    setAuthToken(null);
+    setAuthUser(null);
+    setLastCloudSyncAt(null);
+    setCloudSyncError(null);
+
+    try {
+      const exactKeys = [
+        'devtrack_learner_profile',
+        'devtrack_trackers',
+        'devtrack_active_tracker_id',
+        'devtrack_streak',
+        'devtrack_daily_logs',
+        'devtrack_squads',
+        'mettleway_schedule',
+        'devtrack_ai_tutor_cache_v4',
+        'devtrack_ai_recap_cache_v3',
+        getUserScopedStorageKey(currentUserId, 'devtrack_trackers'),
+        getUserScopedStorageKey(currentUserId, 'devtrack_active_tracker_id'),
+        getUserScopedStorageKey(currentUserId, 'devtrack_daily_logs'),
+      ];
+      for (const k of exactKeys) {
+        localStorage.removeItem(k);
+      }
+
+      const dynamicPrefixes = [
+        'devtrack_custom_tasks_',
+        'devtrack_builtin_checks_',
+        'mettleway_schedule',
+        'devtrack_user_',
+      ];
+      const keysToRemove: string[] = [];
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        if (
+          key &&
+          (dynamicPrefixes.some(prefix => key.startsWith(prefix)) || key.includes('__user_'))
+        ) {
+          keysToRemove.push(key);
+        }
+      }
+      for (const key of keysToRemove) {
+        localStorage.removeItem(key);
+      }
+    } catch {}
+
+    const guestProfile = createDefaultLearnerProfile('Software Engineer');
+    const cleanSchedule: MettlewayScheduleData = {
+      scheduledTime24: DEFAULT_METTLEWAY_CLASS_TIME_24,
+      formattedTime12: formatTime24To12Hour(DEFAULT_METTLEWAY_CLASS_TIME_24),
+      durationMinutes: DEFAULT_METTLEWAY_CLASS_DURATION_MINS,
+      courseName: "Striver's A2Z DSA Master Path",
+      streakDays: 4,
+      xpEarned: 200,
+      attendanceVerifiedToday: false,
+      updatedAt: new Date().toISOString(),
+    };
+    setLearnerProfile(guestProfile);
+    setTrackers(PRESET_TRACKERS);
+    setActiveTrackerId(PRESET_TRACKERS[0]?.id || '');
+    setSelectedLessonId(null);
+    setStreakDays(4);
+    setDailyLogs(INITIAL_DAILY_LOGS);
+    setSquads(INITIAL_SQUADS);
+    setCurrentSquadId(INITIAL_SQUADS[0]?.id || '');
+    setCustomTasksByTracker({});
+    setBuiltInChecksByTracker({});
+    setMettlewaySchedule(cleanSchedule);
+    setSessionEpoch(prev => prev + 1);
+    showSmoothAlarmToast('Signed out. Log back in anytime on any device to restore your courses.');
+
+    setTimeout(() => {
+      isHydratingFromCloudRef.current = false;
+      skipLocalPersistOnSignOutRef.current = false;
+    }, 750);
+  };
+
+  // Task & checklist sync callbacks from TodaySession
+  const handleCustomTasksChange = (trackerId: string, tasks: StudyTask[]) => {
+    setCustomTasksByTracker(prev => ({ ...prev, [trackerId]: tasks }));
+  };
+
+  const handleBuiltInChecksChange = (trackerId: string, checks: Record<string, boolean>) => {
+    setBuiltInChecksByTracker(prev => ({ ...prev, [trackerId]: checks }));
+  };
+
+  // Background synchronization with backend MongoDB account store (/api/account/sync)
+  useEffect(() => {
+    if (isHydratingFromCloudRef.current) return;
+    const timer = setTimeout(() => {
+      if (isHydratingFromCloudRef.current) return;
+      void pushWorkspaceToCloud();
+    }, 500);
     return () => clearTimeout(timer);
-  }, [currentUserId, trackers, activeTrackerId, streakDays, dailyLogs, learnerProfile]);
+  }, [
+    authToken,
+    currentUserId,
+    trackers,
+    activeTrackerId,
+    streakDays,
+    dailyLogs,
+    customTasksByTracker,
+    builtInChecksByTracker,
+    mettlewaySchedule,
+    learnerProfile,
+  ]);
 
   const activeTracker = React.useMemo(() => {
     const found = trackers.find(t => t.id === activeTrackerId) || trackers[0] || null;
@@ -361,14 +680,16 @@ export default function App() {
         )
       );
     }
-    fetch('/api/profile', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        userId: completedProfile.userId,
-        profile: completedProfile,
-      }),
-    }).catch(() => {});
+    if (authTokenRef.current) {
+      fetch('/api/profile', {
+        method: 'POST',
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({
+          userId: currentUserId,
+          profile: { ...completedProfile, userId: currentUserId },
+        }),
+      }).catch(() => {});
+    }
 
     setIsOnboardingModalOpen(false);
     setActiveTab('dashboard');
@@ -575,10 +896,11 @@ export default function App() {
     conceptTag: string;
     tags?: NoteTag[];
   }) => {
+    if (!authTokenRef.current) return;
     const secs = parseTimestampToSeconds(params.timestampInput);
     fetch('/api/notes', {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: buildAuthHeaders(),
       body: JSON.stringify({
         userId: currentUserId,
         note: {
@@ -676,11 +998,13 @@ export default function App() {
         t.id === activeTrackerId ? deleteVideoNoteFromTracker(t, lessonId, noteId) : t
       )
     );
-    fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUserId }),
-    }).catch(() => {});
+    if (authTokenRef.current) {
+      fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+        method: 'DELETE',
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ userId: currentUserId }),
+      }).catch(() => {});
+    }
   };
 
   const handleToggleBookmarkVideoNote = (lessonId: string, noteId: string) => {
@@ -727,11 +1051,13 @@ export default function App() {
     noteId: string
   ) => {
     setTrackers(prev => deleteNoteAcrossTrackers(prev, trackerId, lessonId, noteId));
-    fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUserId }),
-    }).catch(() => {});
+    if (authTokenRef.current) {
+      fetch(`/api/notes/${encodeURIComponent(noteId)}`, {
+        method: 'DELETE',
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ userId: currentUserId }),
+      }).catch(() => {});
+    }
   };
 
   const handleToggleBookmarkAcrossCourses = (
@@ -762,14 +1088,16 @@ export default function App() {
   };
 
   const handleDeleteCourse = (trackerId: string) => {
-    setTrackers(prev => {
-      const remaining = deleteTrackerFromList(prev, trackerId);
-      const nextList = remaining.length > 0 ? remaining : PRESET_TRACKERS;
-      if (activeTrackerId === trackerId) {
-        setActiveTrackerId(nextList[0]?.id || '');
-      }
-      return nextList;
-    });
+    const remaining = deleteTrackerFromList(trackers, trackerId);
+    const nextList = remaining.length > 0 ? remaining : PRESET_TRACKERS;
+    const nextActiveId = activeTrackerId === trackerId ? nextList[0]?.id || '' : activeTrackerId;
+    setTrackers(nextList);
+    if (activeTrackerId === trackerId) {
+      setActiveTrackerId(nextActiveId);
+    }
+    if (authTokenRef.current) {
+      void pushWorkspaceToCloud({ trackers: nextList, activeTrackerId: nextActiveId });
+    }
   };
 
   const handleDeleteAllLearningData = () => {
@@ -783,11 +1111,13 @@ export default function App() {
       localStorage.removeItem(getUserScopedStorageKey(currentUserId, 'devtrack_daily_logs'));
     } catch {}
 
-    fetch('/api/account/data', {
-      method: 'DELETE',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ userId: currentUserId }),
-    }).catch(() => {});
+    if (authTokenRef.current) {
+      fetch('/api/account/data', {
+        method: 'DELETE',
+        headers: buildAuthHeaders(),
+        body: JSON.stringify({ userId: currentUserId }),
+      }).catch(() => {});
+    }
 
     const cleanPresets = PRESET_TRACKERS.map(t => resetCourseToPending(t));
     setTrackers(cleanPresets);
@@ -795,6 +1125,8 @@ export default function App() {
     setSelectedLessonId(null);
     setStreakDays(0);
     setDailyLogs([]);
+    setCustomTasksByTracker({});
+    setBuiltInChecksByTracker({});
   };
 
   // Save new tracker and immediately set as active course
@@ -807,7 +1139,8 @@ export default function App() {
       lastAccessedAt: new Date().toISOString(),
       lastWatchedLessonId: newTracker.modules[0]?.lessons[0]?.id,
     });
-    setTrackers(prev => [sanitized, ...prev.filter(t => t.id !== sanitized.id)]);
+    const nextTrackers = [sanitized, ...trackers.filter(t => t.id !== sanitized.id)];
+    setTrackers(nextTrackers);
     setActiveTrackerId(sanitized.id);
     setSelectedLessonId(sanitized.modules[0]?.lessons[0]?.id || null);
     const updatedSched = saveMettlewaySchedule({
@@ -817,6 +1150,13 @@ export default function App() {
       streakDays,
     });
     setMettlewaySchedule(updatedSched);
+    if (authTokenRef.current) {
+      void pushWorkspaceToCloud({
+        trackers: nextTrackers,
+        activeTrackerId: sanitized.id,
+        mettlewaySchedule: updatedSched,
+      });
+    }
     setActiveTab('today');
     if (options?.openScheduleModal !== false) {
       setIsLockScheduleModalOpen(true);
@@ -844,21 +1184,71 @@ export default function App() {
   };
 
   // Run direct YouTube course topic search from the main dashboard header bar
-  const handleRunHeaderCourseSearch = async (rawQuery: string) => {
+  const handleRunHeaderCourseSearch = async (
+    rawQuery: string,
+    overrideOrder?: YouTubeSearchOrder
+  ) => {
     const trimmed = rawQuery.trim();
     if (trimmed && detectSearchOrUrlMode(trimmed) === 'url') {
       setIsHeaderSearchModalOpen(false);
       handleQuickPastePlaylist(trimmed);
       return;
     }
+    const activeOrder = overrideOrder ?? headerSearchOrder;
+    const reqId = ++headerSearchRequestIdRef.current;
+
     setHeaderSearchQuery(trimmed);
     setIsHeaderSearchModalOpen(true);
     setIsHeaderSearching(true);
-    const resp = await fetchYouTubeCourseSearch(trimmed);
+    setIsHeaderLoadingMore(false);
+    setHeaderSearchNextPageToken(null);
+
+    const resp = await fetchYouTubeCourseSearch(trimmed, {
+      maxResults: DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+      order: activeOrder,
+    });
+    if (headerSearchRequestIdRef.current !== reqId) return;
+
     setHeaderSearchResults(resp.results);
     setHeaderSearchSource(resp.source);
     setHeaderSearchNotice(resp.notice);
+    setHeaderSearchNextPageToken(resp.nextPageToken ?? null);
+    setHeaderSearchTotalResults(resp.totalResults);
+    setHeaderLastSearchedQuery(trimmed);
     setIsHeaderSearching(false);
+  };
+
+  // Append next page of playlists when clicking "Load More Courses"
+  const handleLoadMoreHeaderCourses = async () => {
+    if (!headerSearchNextPageToken || isHeaderLoadingMore || isHeaderSearching) return;
+    const reqId = headerSearchRequestIdRef.current;
+    setIsHeaderLoadingMore(true);
+
+    try {
+      const resp = await fetchYouTubeCourseSearch(headerLastSearchedQuery, {
+        maxResults: DEFAULT_YOUTUBE_SEARCH_MAX_RESULTS,
+        pageToken: headerSearchNextPageToken,
+        order: headerSearchOrder,
+      });
+      if (headerSearchRequestIdRef.current !== reqId) return;
+
+      setHeaderSearchResults(prev => mergeUniquePlaylistPages(prev, resp.results));
+      setHeaderSearchNextPageToken(resp.nextPageToken ?? null);
+      if (resp.totalResults > 0) {
+        setHeaderSearchTotalResults(prev => Math.max(prev, resp.totalResults));
+      }
+      setHeaderSearchSource(resp.source);
+      setHeaderSearchNotice(resp.notice);
+    } finally {
+      if (headerSearchRequestIdRef.current === reqId) {
+        setIsHeaderLoadingMore(false);
+      }
+    }
+  };
+
+  const handleHeaderSortOrderChange = (nextOrder: YouTubeSearchOrder) => {
+    setHeaderSearchOrder(nextOrder);
+    handleRunHeaderCourseSearch(headerLastSearchedQuery, nextOrder);
   };
 
   // Enroll a searched playlist into a new Mettleway. course roadmap & immediately open LockDailyScheduleModal
@@ -1016,7 +1406,7 @@ export default function App() {
       {alarmConfirmationToast && (
         <div
           data-testid="alarm-confirmation-toast"
-          className="fixed bottom-6 right-6 z-50 bg-zinc-950 text-amber-300 px-4 py-3 rounded-xl shadow-2xl border border-amber-500/50 text-xs sm:text-sm font-bold flex items-center gap-2.5"
+          className="fixed bottom-4 left-4 right-4 sm:left-auto sm:bottom-6 sm:right-6 sm:max-w-md z-50 bg-zinc-950 text-amber-300 px-4 py-3 rounded-xl shadow-2xl border border-amber-500/50 text-xs sm:text-sm font-bold flex items-center gap-2.5"
         >
           <CheckCircle2 className="w-4 h-4 text-amber-400 shrink-0" />
           <span>{alarmConfirmationToast}</span>
@@ -1078,6 +1468,10 @@ export default function App() {
           setMentorSubTab('hub');
           setActiveTab('mentor');
         }}
+        authUser={authUser}
+        isSyncingCloud={isSyncingCloud}
+        onOpenAuthModal={() => setIsAuthModalOpen(true)}
+        onSignOut={handleSignOut}
       />
 
       {/* Mettleway. Obsidian Dark Workspace Status Strip (Course Selector, Search/Import Bar & Daily Class Streak) */}
@@ -1238,7 +1632,7 @@ export default function App() {
       <main className="flex-1 pb-16">
         {activeTab === 'today' && (
           <TodaySession
-            key={activeTracker?.id || 'no-tracker'}
+            key={`${sessionEpoch}-${activeTracker?.id || 'no-tracker'}`}
             activeTracker={activeTracker}
             streakDays={streakDays}
             onCompleteLesson={handleCompleteLesson}
@@ -1260,6 +1654,12 @@ export default function App() {
             onUpdateVideoNote={handleUpdateVideoNote}
             onDeleteVideoNote={handleDeleteVideoNote}
             onToggleBookmarkVideoNote={handleToggleBookmarkVideoNote}
+            syncedCustomTasks={activeTracker ? customTasksByTracker[activeTracker.id] : undefined}
+            syncedBuiltInChecks={
+              activeTracker ? builtInChecksByTracker[activeTracker.id] : undefined
+            }
+            onCustomTasksChange={handleCustomTasksChange}
+            onBuiltInChecksChange={handleBuiltInChecksChange}
           />
         )}
 
@@ -1318,6 +1718,7 @@ export default function App() {
             profile={learnerProfile}
             trackers={trackers}
             activeTrackerId={activeTracker?.id || ''}
+            authToken={authToken}
             onSaveProfile={handleSaveProfile}
             onOpenOnboardingWizard={mode => handleOpenOnboardingWizard(mode)}
             onResumeOrSelectCourse={(trackerId, lessonId) => {
@@ -1501,10 +1902,18 @@ export default function App() {
               <YouTubeCourseSearchResults
                 results={headerSearchResults}
                 isLoading={isHeaderSearching}
+                isLoadingMore={isHeaderLoadingMore}
                 enrollingPlaylistId={headerEnrollingPlaylistId}
-                query={headerSearchQuery}
+                query={headerLastSearchedQuery}
                 source={headerSearchSource}
                 notice={headerSearchNotice}
+                totalResults={headerSearchTotalResults}
+                nextPageToken={headerSearchNextPageToken}
+                onLoadMore={handleLoadMoreHeaderCourses}
+                sortOrder={headerSearchOrder}
+                onSortOrderChange={handleHeaderSortOrderChange}
+                minLectures={headerSearchMinLectures}
+                onMinLecturesChange={setHeaderSearchMinLectures}
                 onEnrollPlaylist={handleEnrollHeaderSearchedPlaylist}
                 columns={3}
               />
@@ -1560,8 +1969,23 @@ export default function App() {
         isOpen={isOnboardingModalOpen}
         onClose={() => setIsOnboardingModalOpen(false)}
         currentProfile={learnerProfile}
+        authToken={authToken}
         initialMode={onboardingInitialMode}
         onCompleteOnboarding={handleCompleteOnboarding}
+      />
+
+      {/* Cross-Device Account Authentication & MongoDB Cloud Sync Modal */}
+      <AuthAccountModal
+        isOpen={isAuthModalOpen}
+        onClose={() => setIsAuthModalOpen(false)}
+        authUser={authUser}
+        savedCoursesCount={trackers.length}
+        isSyncing={isSyncingCloud}
+        lastSyncedAt={lastCloudSyncAt}
+        syncError={cloudSyncError}
+        onAuthSuccess={handleAuthSuccess}
+        onSyncNow={handleManualSyncNow}
+        onSignOut={handleSignOut}
       />
 
       {/* Universal Learner Profile, Course Tracking & Flexible Goal Pacing Modal */}
